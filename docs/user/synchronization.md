@@ -37,6 +37,7 @@ Exit codes:
 - `2`: completed with record errors
 - `1`: fatal failure
 - `64`: invalid command or configuration
+- `75`: another sync is already running
 - `130`: cancelled by SIGINT or SIGTERM
 
 Inspect logs:

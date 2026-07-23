@@ -1,14 +1,14 @@
 # Sync Performance and Quality Gates
 
-The sync engine processes Odoo data page by page. It does not materialize a full Odoo model
-in memory, and it keeps the page size validated between `1` and `1000`. The default page
-size is `200`.
+The sync engine processes Odoo data page by page. It does not materialize a full Odoo
+model in memory, and it keeps the page size validated between `1` and `1000`. The
+default page size is `200`.
 
 ## Pagination
 
-Odoo reads use keyset pagination through the adapter contract. The application receives a
-typed page, persists each record independently, then discards page-local data before moving
-to the next page.
+Odoo reads use keyset pagination through the adapter contract. The application receives
+a typed page, persists each record independently, then discards page-local data before
+moving to the next page.
 
 ## Relationship Resolution
 
@@ -18,8 +18,8 @@ Sale orders and sale order lines resolve required relationships once per page:
 - sale order lines resolve sale-order IDs in one lookup per page
 - sale order lines resolve product IDs in one lookup per page
 
-Unresolved relationships remain record-level failures and are logged through the existing
-safe `sync_logs` path.
+Unresolved relationships remain record-level failures and are logged through the
+existing safe `sync_logs` path.
 
 ## Indexes
 
@@ -52,5 +52,6 @@ to record and page counts.
 ## Current Limits
 
 The backend still uses per-record persistence transactions by design. For hundreds of
-thousands of sale orders, the next scaling steps are larger page sizes, measured statement
-budgets, and batch insert/update primitives that preserve record-level error reporting.
+thousands of sale orders, the next scaling steps are larger page sizes, measured
+statement budgets, and batch insert/update primitives that preserve record-level error
+reporting.

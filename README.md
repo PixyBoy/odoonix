@@ -1,243 +1,209 @@
+# Dockerized Odoo-to-PostgreSQL Synchronization Backend
 
-<!-- /!\ Non OCA Context : Set here the badge of your runbot / runboat instance. -->
-[![Pre-commit Status](https://github.com/odoonix/education/actions/workflows/pre-commit.yml/badge.svg?branch=17.0)](https://github.com/odoonix/education/actions/workflows/pre-commit.yml?query=branch%3A17.0)
-[![Build Status](https://github.com/odoonix/education/actions/workflows/test.yml/badge.svg?branch=17.0)](https://github.com/odoonix/education/actions/workflows/test.yml?query=branch%3A17.0)
-[![codecov](https://codecov.io/gh/odoonix/education/branch/17.0/graph/badge.svg)](https://codecov.io/gh/odoonix/education)
-<!-- /!\ Non OCA Context : Set here the badge of your translation instance. -->
+## Overview
 
-<!-- /!\ do not modify above this line -->
+This repository contains an Odoo 17 assessment environment and a Python backend that synchronizes selected Odoo records into a separate PostgreSQL database. The stack runs an isolated Odoo service, initializes required modules, creates deterministic test data, reads Odoo data over XML-RPC, maps records to immutable internal models, and persists them with idempotent upserts.
 
-# Education, moderl education management system
+The implemented synchronization covers Contacts, Products, Sale Orders, and Sale Order Lines. It supports full and incremental runs, page-oriented reads, per-record error isolation, sync-run summaries, safe database error logs, concurrent-run rejection, stale-run recovery, and graceful cancellation.
 
-Education management tools
+## Delivered Capabilities
 
-<!-- /!\ do not modify below this line -->
+- Docker Compose environment for Odoo 17, Odoo PostgreSQL, sync PostgreSQL, migration, seed, sync, and backend test services.
+- Idempotent Odoo seed data under external-ID namespace `odoonix_sync_seed`.
+- XML-RPC Odoo adapter with authentication, bounded retry, keyset pagination, and UTC write-date windows.
+- Immutable domain contracts for contacts, products, sale orders, and sale order lines.
+- SQLAlchemy repositories and Unit of Work backed by Alembic migrations.
+- Idempotent insert, update, and unchanged detection by Odoo ID.
+- Incremental sync from the latest successful zero-error run.
+- Per-record transaction isolation and sanitized `sync_logs`.
+- PostgreSQL advisory lock for one active sync process.
+- Stale `running` run reconciliation after lock acquisition.
+- Structured JSON logging by default.
+- Unit and PostgreSQL-backed integration tests.
 
-<!-- prettier-ignore-start -->
+## Architecture Summary
 
-[//]: # (addons)
+```mermaid
+flowchart TD
+    OdooDB["Odoo PostgreSQL"] --> Odoo["Odoo 17"]
+    Odoo -->|"XML-RPC search_read"| Backend["Python Sync Backend<br/>Mapping / Services<br/>Ports / Adapters<br/>Repositories / Unit of Work"]
+    Backend --> SyncDB["Sync PostgreSQL"]
+```
 
-This part will be replaced when running the oca-gen-addons-table script from OCA/maintainer-tools.
+The backend follows a Ports and Adapters structure: domain contracts are independent, application services depend on ports, infrastructure implements those ports, and `odoo_sync.bootstrap` wires concrete settings, adapters, logging, database sessions, signal handling, and locks.
 
-[//]: # (end addons)
+## Technology Stack
 
-<!-- prettier-ignore-end -->
+- Odoo 17 Docker image
+- PostgreSQL 15 for Odoo and sync storage
+- Python 3.12
+- SQLAlchemy 2
+- Alembic
+- Pydantic settings
+- structlog
+- pytest, pytest-cov, Ruff, mypy, pip-audit
+- Docker Compose v2
+- uv package manager
 
-## Licenses
-
-This repository is licensed under [AGPL-3.0](LICENSE).
-
-However, each module can have a totally different license, as long as they adhere to Odoonix
-policy. Consult each module's `__manifest__.py` file, which contains a `license` key
-that explains its license.
-
-----
-<!-- /!\ Non OCA Context : Set here the full description of your organization. -->
-
-## Synchronization Assessment Infrastructure
-
-This repository includes a Docker Compose environment and deterministic Odoo
-test-data seeding for the synchronization assessment.
-
-### Prerequisites
+## Prerequisites
 
 - Docker Engine
 - Docker Compose v2
+- Git
+- Optional local backend checks: Python 3.12 and uv
 
-### Initial Startup
+## Quick Start
+
+Create a local environment file:
+
+```bash
+cp .env.example .env
+```
+
+The values in `.env.example` are local-development values only. Replace passwords and host bindings before using this outside a local assessment environment.
+
+Start the complete stack:
 
 ```bash
 docker compose up --build
 ```
 
-This initializes Odoo, seeds deterministic data, runs `sync-migrate`, and runs
-one full sync through the `sync` service.
+Successful startup keeps `odoo-db`, `odoo`, and `sync-db` running. The one-shot services `odoo-init`, `odoo-seed`, `sync-migrate`, and `sync` run through Compose dependency conditions. The default `sync` service performs one full synchronization automatically after Odoo is healthy, seed data is complete, and migrations have run.
 
-### Backend Verification
+Odoo is available at `http://localhost:8069` by default. The local database name is `odoo`, and local administrator credentials come from `.env.example`.
 
-```bash
-./scripts/verify_backend.sh
-```
-
-Technical notes:
-
-- [Reliability and recovery](docs/technical/reliability-and-recovery.md)
-- [Performance and quality gates](docs/technical/performance-and-quality-gates.md)
-
-### Detached Startup
-
-```bash
-docker compose up --build -d
-```
-
-### Service Status
-
-```bash
-docker compose ps
-```
-
-### Logs
-
-```bash
-docker compose logs -f odoo
-docker compose logs odoo-init
-docker compose logs odoo-seed
-docker compose logs -f odoo-db
-docker compose logs -f sync-db
-docker compose logs sync
-```
-
-### Odoo Access
-
-Open Odoo at:
-
-```text
-http://localhost:8069
-```
-
-### Database Access
-
-Odoo PostgreSQL:
-
-- Host access: `127.0.0.1:5433`
-- Compose access: `odoo-db:5432`
-- Default database: `odoo`
-- Default user: `odoo`
-
-Sync PostgreSQL:
-
-- Host access: `127.0.0.1:5434`
-- Compose access: `sync-db:5432`
-- Default database: `odoonix_sync`
-- Default user: `sync`
-
-The Odoo service uses only `odoo-db`. The synchronization backend uses only
-`sync-db` for its own internal data.
-
-### Shutdown
+Stop services:
 
 ```bash
 docker compose down
 ```
 
-### Destructive Reset
-
-This deletes all local Odoo and Sync database data stored in Compose volumes.
+Delete local Odoo and sync database data intentionally:
 
 ```bash
-docker compose down --volumes
+docker compose down --volumes --remove-orphans
 ```
 
-### Service Responsibilities
+Warning: the command above deletes local Odoo, Odoo filestore, and sync PostgreSQL volumes for this Compose project.
 
-- `odoo-db`: PostgreSQL 15 database dedicated to Odoo.
-- `odoo-init`: One-shot Odoo database initialization and standard module
-  installation.
-- `odoo`: Long-running Odoo 17 application service.
-- `odoo-seed`: One-shot XML-RPC seeder for deterministic assessment data.
-- `sync-db`: PostgreSQL 15 database for the Python sync backend.
-- `sync-migrate`: One-shot Alembic migration runner for Sync PostgreSQL.
-- `sync`: One-shot Odoo-to-Sync PostgreSQL synchronization CLI.
+## Service Topology
 
-### Environment Variables
+| Service | Responsibility | Source | Depends on | Readiness | Type | Host port |
+|---|---|---|---|---|---|---|
+| `odoo-db` | Odoo database | `postgres:15` | none | `pg_isready` | long-running | `127.0.0.1:${ODOO_DB_HOST_PORT:-5433}` |
+| `odoo-init` | Initialize Odoo database/modules | `odoo:17.0` | `odoo-db` healthy | successful exit | one-shot | none |
+| `odoo` | Odoo web and XML-RPC service | `odoo:17.0` | `odoo-init` completed | HTTP login health check | long-running | `${ODOO_HTTP_HOST:-0.0.0.0}:${ODOO_HTTP_PORT:-8069}` |
+| `odoo-seed` | Create deterministic seed records | `odoo:17.0` | `odoo` healthy | successful exit | one-shot | none |
+| `sync-db` | Sync target database | `postgres:15` | none | `pg_isready` | long-running | `127.0.0.1:${SYNC_DB_HOST_PORT:-5434}` |
+| `sync-migrate` | Apply Alembic migrations | `sync_backend` runtime image | `sync-db` healthy | successful exit | one-shot | none |
+| `sync` | Run one backend sync | `sync_backend` runtime image | `odoo-seed`, `sync-migrate` completed | process exit code | one-shot | none |
+| `sync-backend-test` | Containerized backend tests | `sync_backend` test image | `sync-db`, `odoo`, `odoo-seed` | process exit code | one-shot profile | none |
 
-Copy `.env.example` to `.env` only for local overrides. Compose also has
-development defaults, so the stack can start without a `.env` file.
+## Test Data
 
-All example credentials are development-only. Replace them before using this
-outside local development.
+The Odoo seed uses namespace `odoonix_sync_seed` and is idempotent. Rerunning it updates or verifies the same deterministic records instead of creating duplicates:
 
-### Seed Purpose
+- 5 Contacts
+- 5 Products
+- 3 Sale Orders
+- 6 Sale Order Lines
 
-The seed dataset supports the Odoo-to-PostgreSQL synchronization assessment by
-providing controlled Odoo Contacts, Products, Sale Orders, and Sale Order Lines.
+## Running Synchronization
 
-### Automatic Seeding
+Manual full sync:
 
 ```bash
-docker compose up --build
+docker compose run --rm sync python -m odoo_sync sync --full
 ```
 
-`odoo-seed` runs once after `odoo` becomes healthy. It exits successfully only
-after the dataset is seeded and verified through Odoo XML-RPC.
-
-### Manual Seeding
+Manual incremental sync:
 
 ```bash
-docker compose run --rm odoo-seed
+docker compose run --rm sync python -m odoo_sync sync --incremental
 ```
 
-### Sync Database Migrations
+Inspect latest sync run:
 
 ```bash
-docker compose run --rm sync-migrate
+docker compose run --rm sync python -m odoo_sync status
 ```
 
-### Synchronization CLI
+Inspect a specific run:
 
 ```bash
-docker compose run --rm sync python -m odoo_sync sync --full --output json
-docker compose run --rm sync python -m odoo_sync sync --incremental --output json
-docker compose run --rm sync python -m odoo_sync status --output json
+docker compose run --rm sync python -m odoo_sync status --run-id 1
 ```
 
-### Backend Tests
+Validate seeded data through the seed script:
 
 ```bash
-docker compose --profile test run --rm sync-backend-test
+docker compose run --rm odoo-seed python3 /seed/seed_odoo.py verify
 ```
 
-Persistence integration tests can be selected independently:
+Verify idempotency by running the full sync twice. The second successful run should report zero inserted and zero updated records for already-synchronized seed data.
+
+## Running Tests and Quality Checks
+
+Backend verification script:
 
 ```bash
-docker compose --profile test run --rm sync-backend-test \
-  uv run pytest tests/integration/database -v
+./scripts/verify_backend.sh
 ```
 
-Live Odoo adapter tests can be selected independently:
+Individual backend checks:
 
 ```bash
-docker compose --profile test run --rm sync-backend-test \
-  uv run pytest -m odoo_integration -v
+cd sync_backend
+uv sync --frozen --all-groups
+uv run ruff format --check .
+uv run ruff check .
+uv run mypy src tests
+uv run pytest -m unit
+uv run pytest -m integration
+uv run pytest -m performance
+uv run pytest -m e2e
+uv run pytest --cov=odoo_sync --cov-branch --cov-report=term-missing --cov-report=xml
+uv run pip-audit
+uv run alembic current
 ```
 
-Sync integration and end-to-end tests can be selected independently:
+Run-specific evidence belongs in [Acceptance Evidence](docs/ACCEPTANCE_EVIDENCE.md).
 
-```bash
-docker compose --profile test run --rm sync-backend-test \
-  uv run pytest tests/integration/sync -v
-docker compose --profile test run --rm sync-backend-test \
-  uv run pytest tests/end_to_end -v
-```
+## Configuration
 
-The backend test container uses `http://odoo:8069` for XML-RPC access and waits
-for successful `odoo-seed` completion before running.
+Complete configuration is documented in [User Documentation](docs/USER_DOCUMENTATION.md#configuration-reference). Important settings include:
 
-### Dataset Verification
+| Area | Variables |
+|---|---|
+| Odoo access | `ODOO_URL`, `ODOO_DATABASE`, `ODOO_USERNAME`, `ODOO_PASSWORD` |
+| Sync database | `SYNC_DB_HOST`, `SYNC_DB_PORT`, `SYNC_DB_NAME`, `SYNC_DB_USER`, `SYNC_DB_PASSWORD` |
+| Pagination | `ODOO_PAGE_SIZE`, `ODOO_MAX_PAGE_SIZE` |
+| Retry policy | `ODOO_RETRY_ATTEMPTS`, `ODOO_RETRY_BASE_DELAY_SECONDS`, `ODOO_RETRY_MAX_DELAY_SECONDS` |
+| Logging | `LOG_LEVEL`, `LOG_FORMAT` |
+| Reliability | `SYNC_LOCK_KEY`, `SYNC_STALE_RUN_AFTER_SECONDS` |
 
-```bash
-docker compose run --rm odoo-seed \
-  python3 /seed/seed_odoo.py verify
-```
+## Documentation Index
 
-### Dataset Contents
+- [Technical Documentation](docs/TECHNICAL_DOCUMENTATION.md)
+- [User Documentation](docs/USER_DOCUMENTATION.md)
+- [Architecture Decisions](docs/ARCHITECTURE_DECISIONS.md)
+- [Technical Defense](docs/TECHNICAL_DEFENSE.md)
+- [Acceptance Evidence](docs/ACCEPTANCE_EVIDENCE.md)
+- [Reliability and Recovery](docs/technical/reliability-and-recovery.md)
+- [Performance and Quality Gates](docs/technical/performance-and-quality-gates.md)
 
-- Five Contacts
-- Five sellable Products
-- Three Sale Orders
-- Six Sale Order Lines
-- Expected Sale Order states: Draft, Sale, and Cancelled
+## Known Limitations
 
-### Seed Idempotency
+- Synchronization is one-way from Odoo to the sync database.
+- Odoo deletions are not propagated.
+- No scheduler, worker queue, public HTTP API, metrics stack, or tracing stack is included.
+- Incremental sync depends on Odoo `write_date`.
+- One sync process can run at a time.
+- Per-record transactions favor isolation over maximum throughput.
+- PostgreSQL advisory locking is infrastructure-specific.
+- The deterministic seed dataset is intentionally small.
+- `.env.example` contains local-development credentials only.
 
-Every seeded record is tracked through deterministic Odoo external identifiers
-under `odoonix_sync_seed`. Repeated runs resolve those identifiers, compare the
-controlled fields, create missing records, update changed records, and leave
-matching records unchanged. Repeated execution does not create duplicates.
+## License or Repository Inheritance Note
 
-### Current Scope
-
-The synchronization engine supports full sync, incremental sync, per-record
-transaction isolation, sync run tracking, sync log errors, structured JSON logs,
-and a one-shot Docker CLI. Deletion synchronization and scheduling are outside
-scope.
+This repository inherits the upstream Odoo/OCA repository structure and licensing conventions. See [LICENSE](LICENSE) and individual Odoo addon manifests for module-specific license metadata.

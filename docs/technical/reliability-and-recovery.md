@@ -1,28 +1,29 @@
 # Sync Reliability and Recovery
 
-The backend sync uses an application-level `SyncExecutionLock` port. Production wires this
-to `PostgresSyncExecutionLock`, which owns a dedicated SQLAlchemy connection for the whole
-sync lifecycle and uses PostgreSQL session advisory locks.
+The backend sync uses an application-level `SyncExecutionLock` port. Production wires
+this to `PostgresSyncExecutionLock`, which owns a dedicated SQLAlchemy connection for
+the whole sync lifecycle and uses PostgreSQL session advisory locks.
 
 ## Execution Lock
 
-The lock is acquired before stale-run reconciliation and before any new `sync_runs` row is
-created. Acquisition is non-blocking. If another process owns the lock, the service raises
-`SyncAlreadyRunningError`, logs `sync_lock_contention` with reason code
+The lock is acquired before stale-run reconciliation and before any new `sync_runs` row
+is created. Acquisition is non-blocking. If another process owns the lock, the service
+raises `SyncAlreadyRunningError`, logs `sync_lock_contention` with reason code
 `sync_already_running`, and the CLI exits with code `75`.
 
 The default lock key is `6809341721997645011` and can be overridden through
 `SYNC_LOCK_KEY`. The value is validated as a signed PostgreSQL `bigint`.
 
-The PostgreSQL adapter explicitly unlocks on exit and always closes the lock connection in
-a `finally` block. If a process dies before explicit unlock, PostgreSQL releases the
+The PostgreSQL adapter explicitly unlocks on exit and always closes the lock connection
+in a `finally` block. If a process dies before explicit unlock, PostgreSQL releases the
 session advisory lock when the connection closes.
 
 ## Stale Running Runs
 
 Interrupted processes can leave a run in `running` state. After the new process owns the
-execution lock, the sync engine fails stale `running` rows whose `started_at` is older than
-`SYNC_STALE_RUN_AFTER_SECONDS`. The default is `900`; the minimum accepted value is `60`.
+execution lock, the sync engine fails stale `running` rows whose `started_at` is older
+than `SYNC_STALE_RUN_AFTER_SECONDS`. The default is `900`; the minimum accepted value is
+`60`.
 
 Reconciliation updates only the stale `running` rows:
 
@@ -36,11 +37,11 @@ cutoff timestamp, and reason code `stale_running_sync_run`.
 
 ## Cancellation
 
-Signal handling stays outside the application service. The handler only sets the injected
-shutdown flag. The sync engine checks that flag before each entity, before each page fetch,
-and before each record. A current record transaction may finish, but no new record starts
-after cancellation is observed. The active run is finalized as `cancelled`, and the CLI
-returns `130`.
+Signal handling stays outside the application service. The handler only sets the
+injected shutdown flag. The sync engine checks that flag before each entity, before each
+page fetch, and before each record. A current record transaction may finish, but no new
+record starts after cancellation is observed. The active run is finalized as
+`cancelled`, and the CLI returns `130`.
 
 ## Per-Record Isolation
 
@@ -50,9 +51,9 @@ counter, and does not stop independent records.
 
 ## Safe Retry Procedure
 
-If a sync exits with code `75`, another sync is already active. Wait for that run to finish
-or inspect `python -m odoo_sync status`. If the process was interrupted, retry normally;
-the next lock owner reconciles stale `running` rows before creating a new run.
+If a sync exits with code `75`, another sync is already active. Wait for that run to
+finish or inspect `python -m odoo_sync status`. If the process was interrupted, retry
+normally; the next lock owner reconciles stale `running` rows before creating a new run.
 
 Replacing PostgreSQL only requires another implementation of `SyncExecutionLock`; the
 application service does not import SQLAlchemy or PostgreSQL lock functions.
