@@ -98,8 +98,8 @@ Sync PostgreSQL:
 - Default database: `odoonix_sync`
 - Default user: `sync`
 
-The Odoo service uses only `odoo-db`. The future synchronization backend should
-use only `sync-db` for its own internal data.
+The Odoo service uses only `odoo-db`. The synchronization backend uses only
+`sync-db` for its own internal data.
 
 ### Shutdown
 
@@ -122,7 +122,7 @@ docker compose down --volumes
   installation.
 - `odoo`: Long-running Odoo 17 application service.
 - `odoo-seed`: One-shot XML-RPC seeder for deterministic assessment data.
-- `sync-db`: PostgreSQL 15 database reserved for the future Python sync backend.
+- `sync-db`: PostgreSQL 15 database for the Python sync backend.
 
 ### Environment Variables
 
@@ -166,6 +166,13 @@ docker compose run --rm sync-migrate
 docker compose --profile test run --rm sync-backend-test
 ```
 
+Persistence integration tests can be selected independently:
+
+```bash
+docker compose --profile test run --rm sync-backend-test \
+  uv run pytest tests/integration/database -v
+```
+
 Live Odoo adapter tests can be selected independently:
 
 ```bash
@@ -203,5 +210,4 @@ matching records unchanged. Repeated execution does not create duplicates.
 This repository does not yet include:
 
 - Python synchronization logic
-- Persistence of Odoo reads into the Sync database
 - Automated synchronization

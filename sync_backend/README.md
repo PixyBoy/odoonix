@@ -2,9 +2,10 @@
 
 This project is the Python backend foundation for the Odoo synchronization
 assessment. It defines settings, SQLAlchemy models, Alembic migrations, a
-read-only Odoo XML-RPC adapter, and tests.
+read-only Odoo XML-RPC adapter, persistence repositories, an explicit Unit of
+Work, and tests.
 
-It does not implement repositories, orchestration, persistence of Odoo reads, or
+It does not implement orchestration, full sync, incremental sync, or scheduled
 synchronization jobs yet.
 
 ## Python Version
@@ -84,8 +85,14 @@ Adapter unit tests:
 uv run pytest tests/unit/infrastructure/odoo -v
 ```
 
-Database integration tests require PostgreSQL 15. Live Odoo adapter tests require
-the Compose Odoo service and seed data.
+Persistence integration tests require PostgreSQL 15:
+
+```bash
+docker compose --profile test run --rm sync-backend-test \
+  uv run pytest tests/integration/database -v
+```
+
+Live Odoo adapter tests require the Compose Odoo service and seed data.
 
 ```bash
 docker compose --profile test run --rm sync-backend-test
