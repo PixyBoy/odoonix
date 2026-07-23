@@ -1,10 +1,10 @@
 # Odoonix Odoo Sync Backend
 
-This project is the Python database foundation for the Odoo synchronization
-assessment. It defines settings, SQLAlchemy models, Alembic migrations, and
-tests for the dedicated Sync PostgreSQL database.
+This project is the Python backend foundation for the Odoo synchronization
+assessment. It defines settings, SQLAlchemy models, Alembic migrations, a
+read-only Odoo XML-RPC adapter, and tests.
 
-It does not implement Odoo API access, mappers, repositories, orchestration, or
+It does not implement repositories, orchestration, persistence of Odoo reads, or
 synchronization jobs yet.
 
 ## Python Version
@@ -30,7 +30,7 @@ uv sync --frozen --all-groups
 
 ## Configuration
 
-The backend reads only Sync database settings:
+The backend reads Sync database settings:
 
 - `SYNC_DB_HOST`
 - `SYNC_DB_PORT`
@@ -42,6 +42,19 @@ The backend reads only Sync database settings:
 - `SYNC_DB_MAX_OVERFLOW`
 - `SYNC_DB_POOL_TIMEOUT_SECONDS`
 - `SYNC_DB_POOL_RECYCLE_SECONDS`
+
+It also reads Odoo XML-RPC settings:
+
+- `ODOO_URL`
+- `ODOO_DATABASE`
+- `ODOO_USERNAME`
+- `ODOO_PASSWORD`
+- `ODOO_REQUEST_TIMEOUT_SECONDS`
+- `ODOO_PAGE_SIZE`
+- `ODOO_MAX_PAGE_SIZE`
+- `ODOO_RETRY_ATTEMPTS`
+- `ODOO_RETRY_BASE_DELAY_SECONDS`
+- `ODOO_RETRY_MAX_DELAY_SECONDS`
 
 Passwords are excluded from sanitized diagnostics.
 
@@ -65,10 +78,19 @@ Unit tests:
 uv run pytest -m unit -v
 ```
 
-Integration tests require PostgreSQL 15:
+Adapter unit tests:
+
+```bash
+uv run pytest tests/unit/infrastructure/odoo -v
+```
+
+Database integration tests require PostgreSQL 15. Live Odoo adapter tests require
+the Compose Odoo service and seed data.
 
 ```bash
 docker compose --profile test run --rm sync-backend-test
+docker compose --profile test run --rm sync-backend-test \
+  uv run pytest -m odoo_integration -v
 ```
 
 ## Ruff

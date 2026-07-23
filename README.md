@@ -166,6 +166,16 @@ docker compose run --rm sync-migrate
 docker compose --profile test run --rm sync-backend-test
 ```
 
+Live Odoo adapter tests can be selected independently:
+
+```bash
+docker compose --profile test run --rm sync-backend-test \
+  uv run pytest -m odoo_integration -v
+```
+
+The backend test container uses `http://odoo:8069` for XML-RPC access and waits
+for successful `odoo-seed` completion before running.
+
 ### Dataset Verification
 
 ```bash
@@ -193,7 +203,5 @@ matching records unchanged. Repeated execution does not create duplicates.
 This repository does not yet include:
 
 - Python synchronization logic
-- Backend database schema
-- Alembic migrations
-- API integration
+- Persistence of Odoo reads into the Sync database
 - Automated synchronization

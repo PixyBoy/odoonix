@@ -9,6 +9,7 @@ dependencies = [
     "pydantic>=2.7,<3",
     "pydantic-settings>=2.3,<3",
     "sqlalchemy>=2.0,<3",
+    "tenacity>=9,<10",
 ]
 
 [dependency-groups]
@@ -34,7 +35,7 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "C4", "SIM", "RUF"]
-ignore = []
+ignore = ["UP046"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["S101"]
@@ -68,4 +69,5 @@ addopts = [
 markers = [
     "unit: fast tests that do not require PostgreSQL",
     "integration: tests that require a real PostgreSQL database",
+    "odoo_integration: tests that require a live Odoo XML-RPC service",
 ]

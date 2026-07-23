@@ -19,7 +19,8 @@ TEST_DB_NAME = "odoo_sync_test"
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
     for item in items:
-        if "integration" in str(item.fspath):
+        path = str(item.fspath).replace("\\", "/")
+        if "integration" in path and "integration/odoo" not in path:
             item.add_marker(pytest.mark.integration)
 
 
@@ -64,7 +65,10 @@ def alembic_config(settings: Settings) -> Config:
 
 
 @pytest.fixture(autouse=True)
-def clean_test_database(settings: Settings) -> Iterator[None]:
+def clean_test_database(request: pytest.FixtureRequest, settings: Settings) -> Iterator[None]:
+    if "odoo_integration" in request.node.keywords:
+        yield
+        return
     maintenance_url = database_url(settings, "postgres")
     engine = create_engine(maintenance_url, isolation_level="AUTOCOMMIT", pool_pre_ping=True)
     try:

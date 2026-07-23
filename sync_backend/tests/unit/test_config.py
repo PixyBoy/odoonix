@@ -61,17 +61,44 @@ def test_safe_url_construction_encodes_reserved_password_characters() -> None:
 
 
 def test_sanitized_representation_hides_password() -> None:
-    settings = Settings(SYNC_DB_PASSWORD=SecretStr("secret"))
+    settings = Settings(
+        SYNC_DB_PASSWORD=SecretStr("secret"), ODOO_PASSWORD=SecretStr("odoo-secret")
+    )
 
     sanitized = settings.sanitized()
 
     assert sanitized["sync_db_password"] == "***"
+    assert sanitized["odoo_password"] == "***"
     assert "secret" not in str(sanitized)
+    assert "odoo-secret" not in str(sanitized)
 
 
 def test_reject_odoo_db_host() -> None:
     with pytest.raises(ValidationError):
         Settings(SYNC_DB_HOST="odoo-db")
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "ftp://odoo:8069",
+        "http://user:pass@odoo:8069",
+        "http://odoo:8069?debug=1",
+        "http://odoo:8069#fragment",
+    ],
+)
+def test_reject_invalid_odoo_urls(url: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings(ODOO_URL=url)
+
+
+def test_normalize_odoo_url_trailing_slash() -> None:
+    assert Settings(ODOO_URL="https://odoo.example.test/").odoo_url == "https://odoo.example.test"
+
+
+def test_default_odoo_page_size_must_not_exceed_maximum() -> None:
+    with pytest.raises(ValidationError):
+        Settings(ODOO_PAGE_SIZE=11, ODOO_MAX_PAGE_SIZE=10)
 
 
 def test_settings_are_not_instantiated_at_import_time() -> None:

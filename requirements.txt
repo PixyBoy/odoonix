@@ -4,3 +4,4 @@ psycopg[binary]>=3.2,<4
 pydantic-settings>=2.3,<3
 pydantic>=2.7,<3
 sqlalchemy>=2.0,<3
+tenacity>=9,<10

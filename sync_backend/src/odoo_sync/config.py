@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from functools import lru_cache
 from typing import Any
+from urllib.parse import urlparse, urlunparse
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
 
@@ -33,8 +34,36 @@ class Settings(BaseSettings):
         alias="SYNC_DB_POOL_RECYCLE_SECONDS",
         ge=1,
     )
+    odoo_url: str = Field(default="http://localhost:8069", alias="ODOO_URL")
+    odoo_database: str = Field(default="odoo", alias="ODOO_DATABASE")
+    odoo_username: str = Field(default="admin", alias="ODOO_USERNAME")
+    odoo_password: SecretStr = Field(default=SecretStr("admin"), alias="ODOO_PASSWORD")
+    odoo_request_timeout_seconds: float = Field(
+        default=10.0,
+        alias="ODOO_REQUEST_TIMEOUT_SECONDS",
+        gt=0,
+    )
+    odoo_page_size: int = Field(default=100, alias="ODOO_PAGE_SIZE", ge=1)
+    odoo_max_page_size: int = Field(default=500, alias="ODOO_MAX_PAGE_SIZE", ge=1)
+    odoo_retry_attempts: int = Field(default=3, alias="ODOO_RETRY_ATTEMPTS", ge=1)
+    odoo_retry_base_delay_seconds: float = Field(
+        default=0.2,
+        alias="ODOO_RETRY_BASE_DELAY_SECONDS",
+        gt=0,
+    )
+    odoo_retry_max_delay_seconds: float = Field(
+        default=2.0,
+        alias="ODOO_RETRY_MAX_DELAY_SECONDS",
+        gt=0,
+    )
 
-    @field_validator("sync_db_host", "sync_db_name", "sync_db_user")
+    @field_validator(
+        "sync_db_host",
+        "sync_db_name",
+        "sync_db_user",
+        "odoo_database",
+        "odoo_username",
+    )
     @classmethod
     def reject_empty_string(cls, value: str) -> str:
         stripped = value.strip()
@@ -49,12 +78,39 @@ class Settings(BaseSettings):
             raise ValueError("value must not be empty")
         return value
 
+    @field_validator("odoo_password")
+    @classmethod
+    def reject_empty_odoo_password(cls, value: SecretStr) -> SecretStr:
+        if not value.get_secret_value():
+            raise ValueError("value must not be empty")
+        return value
+
     @field_validator("sync_db_host")
     @classmethod
     def reject_odoo_database_host(cls, value: str) -> str:
         if value.strip().lower() == "odoo-db":
             raise ValueError("sync backend must not connect to odoo-db")
         return value
+
+    @field_validator("odoo_url")
+    @classmethod
+    def normalize_odoo_url(cls, value: str) -> str:
+        parsed = urlparse(value.strip())
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ValueError("ODOO_URL must be an absolute http or https URL")
+        if parsed.username or parsed.password:
+            raise ValueError("ODOO_URL must not contain credentials")
+        if parsed.query or parsed.fragment:
+            raise ValueError("ODOO_URL must not contain query strings or fragments")
+        return urlunparse((parsed.scheme, parsed.netloc, parsed.path.rstrip("/"), "", "", ""))
+
+    @model_validator(mode="after")
+    def validate_odoo_page_and_retry_settings(self) -> Settings:
+        if self.odoo_page_size > self.odoo_max_page_size:
+            raise ValueError("ODOO_PAGE_SIZE must not exceed ODOO_MAX_PAGE_SIZE")
+        if self.odoo_retry_base_delay_seconds > self.odoo_retry_max_delay_seconds:
+            raise ValueError("ODOO_RETRY_BASE_DELAY_SECONDS must not exceed max delay")
+        return self
 
     def sqlalchemy_url(self, database: str | None = None) -> URL:
         return URL.create(
@@ -78,6 +134,16 @@ class Settings(BaseSettings):
             "sync_db_max_overflow": self.sync_db_max_overflow,
             "sync_db_pool_timeout_seconds": self.sync_db_pool_timeout_seconds,
             "sync_db_pool_recycle_seconds": self.sync_db_pool_recycle_seconds,
+            "odoo_url": self.odoo_url,
+            "odoo_database": self.odoo_database,
+            "odoo_username": self.odoo_username,
+            "odoo_password": "***",
+            "odoo_request_timeout_seconds": self.odoo_request_timeout_seconds,
+            "odoo_page_size": self.odoo_page_size,
+            "odoo_max_page_size": self.odoo_max_page_size,
+            "odoo_retry_attempts": self.odoo_retry_attempts,
+            "odoo_retry_base_delay_seconds": self.odoo_retry_base_delay_seconds,
+            "odoo_retry_max_delay_seconds": self.odoo_retry_max_delay_seconds,
         }
 
 
