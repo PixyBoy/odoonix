@@ -256,7 +256,7 @@ class OdooXmlRpcClient:
             "nodename nor servname",
             "server unavailable",
         )
-        return isinstance(exc, (ConnectionError, socket.timeout, TimeoutError)) or any(
+        return isinstance(exc, ConnectionError | socket.timeout | TimeoutError) or any(
             term in text for term in transient_terms
         )
 
@@ -302,7 +302,8 @@ class ExternalIdRegistry:
         row = rows[0]
         if row["model"] != expected_model:
             raise SeedVerificationError(
-                f"External identifier {xmlid} points to {row['model']}, expected {expected_model}"
+                f"External identifier {xmlid} points to {row['model']}, "
+                f"expected {expected_model}"
             )
         res_id = int(row["res_id"])
         count = self.client.execute_kw(
@@ -879,14 +880,14 @@ class OdooSeeder:
 
     @staticmethod
     def many2one_id(value: Any) -> int:
-        if isinstance(value, (list, tuple)):
+        if isinstance(value, list | tuple):
             return int(value[0])
         return int(value)
 
     @classmethod
     def values_equal(cls, current: Any, desired: Any) -> bool:
         if (
-            isinstance(current, (list, tuple))
+            isinstance(current, list | tuple)
             and len(current) >= 1
             and isinstance(desired, int)
         ):

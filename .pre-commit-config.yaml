@@ -120,6 +120,7 @@ repos:
       - id: check-xml
       - id: mixed-line-ending
         args: ["--fix=lf"]
+        exclude: /README\.rst$|^requirements\.txt$
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.1.3
     hooks:
@@ -131,10 +132,12 @@ repos:
     hooks:
       - id: pylint_odoo
         name: pylint with optional checks
+        exclude: ^docker/
         args:
           - --rcfile=.pylintrc
           - --exit-zero
         verbose: true
       - id: pylint_odoo
+        exclude: ^docker/
         args:
           - --rcfile=.pylintrc-mandatory
