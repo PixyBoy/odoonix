@@ -36,8 +36,8 @@ that explains its license.
 
 ## Synchronization Assessment Infrastructure
 
-This repository includes a Docker Compose environment for the synchronization
-assessment. The current scope is infrastructure only.
+This repository includes a Docker Compose environment and deterministic Odoo
+test-data seeding for the synchronization assessment.
 
 ### Prerequisites
 
@@ -67,6 +67,7 @@ docker compose ps
 ```bash
 docker compose logs -f odoo
 docker compose logs odoo-init
+docker compose logs odoo-seed
 docker compose logs -f odoo-db
 docker compose logs -f sync-db
 ```
@@ -118,6 +119,7 @@ docker compose down --volumes
 - `odoo-init`: One-shot Odoo database initialization and standard module
   installation.
 - `odoo`: Long-running Odoo 17 application service.
+- `odoo-seed`: One-shot XML-RPC seeder for deterministic assessment data.
 - `sync-db`: PostgreSQL 15 database reserved for the future Python sync backend.
 
 ### Environment Variables
@@ -130,9 +132,52 @@ outside local development.
 
 ### Current Scope
 
-This task does not include:
+### Seed Purpose
 
-- Test-data seeding
+The seed dataset supports the Odoo-to-PostgreSQL synchronization assessment by
+providing controlled Odoo Contacts, Products, Sale Orders, and Sale Order Lines.
+
+### Automatic Seeding
+
+```bash
+docker compose up --build
+```
+
+`odoo-seed` runs once after `odoo` becomes healthy. It exits successfully only
+after the dataset is seeded and verified through Odoo XML-RPC.
+
+### Manual Seeding
+
+```bash
+docker compose run --rm odoo-seed
+```
+
+### Dataset Verification
+
+```bash
+docker compose run --rm odoo-seed \
+  python3 /seed/seed_odoo.py verify
+```
+
+### Dataset Contents
+
+- Five Contacts
+- Five sellable Products
+- Three Sale Orders
+- Six Sale Order Lines
+- Expected Sale Order states: Draft, Sale, and Cancelled
+
+### Seed Idempotency
+
+Every seeded record is tracked through deterministic Odoo external identifiers
+under `odoonix_sync_seed`. Repeated runs resolve those identifiers, compare the
+controlled fields, create missing records, update changed records, and leave
+matching records unchanged. Repeated execution does not create duplicates.
+
+### Current Scope
+
+This repository does not yet include:
+
 - Python synchronization logic
 - Backend database schema
 - Alembic migrations

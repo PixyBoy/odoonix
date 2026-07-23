@@ -67,13 +67,37 @@ services:
     healthcheck:
       test:
         [
-          "CMD-SHELL",
-          "python3 -c \"import os, urllib.request; db = os.environ.get('ODOO_DB_NAME', 'odoo'); urllib.request.urlopen(f'http://127.0.0.1:8069/web/login?db={db}', timeout=5).read(1)\"",
+          "CMD",
+          "python3",
+          "-c",
+          "import os, urllib.request; db = os.environ.get('ODOO_DB_NAME', 'odoo'); urllib.request.urlopen('http://127.0.0.1:8069/web/login?db=' + db, timeout=5).read(1)",
         ]
       interval: 10s
       timeout: 6s
       retries: 18
       start_period: 90s
+    networks:
+      - odoonix-sync
+
+  odoo-seed:
+    image: odoo:17.0
+    restart: "no"
+    depends_on:
+      odoo:
+        condition: service_healthy
+    environment:
+      ODOO_URL: ${ODOO_URL:-http://odoo:8069}
+      ODOO_DATABASE: ${ODOO_DATABASE:-odoo}
+      ODOO_ADMIN_LOGIN: ${ODOO_ADMIN_LOGIN:-admin}
+      ODOO_ADMIN_PASSWORD: ${ODOO_ADMIN_PASSWORD:-admin}
+      ODOO_SEED_NAMESPACE: ${ODOO_SEED_NAMESPACE:-odoonix_sync_seed}
+      ODOO_SEED_RETRY_ATTEMPTS: ${ODOO_SEED_RETRY_ATTEMPTS:-5}
+      ODOO_SEED_RETRY_BASE_DELAY_SECONDS: ${ODOO_SEED_RETRY_BASE_DELAY_SECONDS:-1}
+      LANG: C
+      LC_ALL: C
+    command: ["python3", "/seed/seed_odoo.py", "seed"]
+    volumes:
+      - ./docker/odoo:/seed:ro
     networks:
       - odoonix-sync
 
