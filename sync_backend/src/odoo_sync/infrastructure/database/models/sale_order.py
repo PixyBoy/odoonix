@@ -31,6 +31,7 @@ class SaleOrder(Base):
         CheckConstraint("total_amount >= 0", name="total_amount_non_negative"),
         UniqueConstraint("odoo_id", name="uq_sale_orders_odoo_id"),
         Index("ix_sale_orders_odoo_id", "odoo_id"),
+        Index("ix_sale_orders_order_date", "order_date"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)

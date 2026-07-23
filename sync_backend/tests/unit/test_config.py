@@ -101,6 +101,21 @@ def test_default_odoo_page_size_must_not_exceed_maximum() -> None:
         Settings(ODOO_PAGE_SIZE=11, ODOO_MAX_PAGE_SIZE=10)
 
 
+def test_reliability_defaults_are_sanitized() -> None:
+    settings = Settings()
+
+    assert settings.odoo_page_size == 200
+    assert settings.odoo_max_page_size == 1000
+    assert settings.sync_stale_run_after_seconds == 900
+    assert settings.sanitized()["sync_lock_key"] == settings.sync_lock_key
+    assert settings.sanitized()["sync_stale_run_after_seconds"] == 900
+
+
+def test_lock_key_must_fit_postgres_bigint() -> None:
+    with pytest.raises(ValidationError):
+        Settings(SYNC_LOCK_KEY=2**63)
+
+
 def test_settings_are_not_instantiated_at_import_time() -> None:
     module = importlib.import_module("odoo_sync.config")
 

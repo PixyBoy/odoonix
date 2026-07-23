@@ -13,6 +13,7 @@ from odoo_sync.infrastructure.database.repositories.common import (
     flush_update,
     get_by_odoo_id,
     get_by_odoo_ids,
+    get_ids_by_odoo_ids,
 )
 
 
@@ -25,6 +26,9 @@ class SqlAlchemyProductRepository:
 
     def get_by_odoo_ids(self, odoo_ids: Sequence[int]) -> dict[int, Product]:
         return get_by_odoo_ids(self.session, Product, odoo_ids)
+
+    def get_ids_by_odoo_ids(self, odoo_ids: Sequence[int]) -> dict[int, int]:
+        return get_ids_by_odoo_ids(self.session, Product, odoo_ids)
 
     def upsert(self, data: ProductData) -> PersistenceResult[Product]:
         existing = self.get_by_odoo_id(data.odoo_id)

@@ -78,6 +78,18 @@ def get_by_odoo_ids(
     return {entity.odoo_id: entity for entity in result}  # type: ignore[attr-defined]
 
 
+def get_ids_by_odoo_ids(
+    session: Session,
+    model: type[ModelT],
+    odoo_ids: Sequence[int],
+) -> dict[int, int]:
+    unique_ids = tuple(dict.fromkeys(validate_odoo_id(odoo_id) for odoo_id in odoo_ids))
+    if not unique_ids:
+        return {}
+    rows = session.execute(select(model.odoo_id, model.id).where(model.odoo_id.in_(unique_ids)))  # type: ignore[attr-defined]
+    return {int(odoo_id): int(entity_id) for odoo_id, entity_id in rows}
+
+
 def flush_insert(
     session: Session,
     entity: ModelT,

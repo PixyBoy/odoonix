@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, nullcontext
 from datetime import UTC, datetime
 
 import pytest
@@ -27,8 +28,16 @@ class RecordingLogger:
     def debug(self, event: str, **kwargs: object) -> None:
         del event, kwargs
 
+    def warning(self, event: str, **kwargs: object) -> None:
+        del event, kwargs
+
     def error(self, event: str, **kwargs: object) -> None:
         del event, kwargs
+
+
+class NoopSyncExecutionLock:
+    def acquire(self) -> AbstractContextManager[None]:
+        return nullcontext()
 
 
 SEED_MODULE = "odoonix_sync_seed"
@@ -149,6 +158,8 @@ def live_sync_service(
             ShutdownSignal(),
             PayloadSanitizer(),
             RecordingLogger(),
+            NoopSyncExecutionLock(),
+            settings.sync_stale_run_after_seconds,
         )
 
     return make

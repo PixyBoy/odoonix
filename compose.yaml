@@ -127,6 +127,13 @@ services:
       context: ./sync_backend
       target: runtime
     restart: "no"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
     depends_on:
       sync-db:
         condition: service_healthy
@@ -151,6 +158,13 @@ services:
       context: ./sync_backend
       target: runtime
     restart: "no"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
     depends_on:
       odoo-seed:
         condition: service_completed_successfully
@@ -167,13 +181,15 @@ services:
       SYNC_DB_MAX_OVERFLOW: ${SYNC_DB_MAX_OVERFLOW:-10}
       SYNC_DB_POOL_TIMEOUT_SECONDS: ${SYNC_DB_POOL_TIMEOUT_SECONDS:-30}
       SYNC_DB_POOL_RECYCLE_SECONDS: ${SYNC_DB_POOL_RECYCLE_SECONDS:-1800}
+      SYNC_LOCK_KEY: ${SYNC_LOCK_KEY:-6809341721997645011}
+      SYNC_STALE_RUN_AFTER_SECONDS: ${SYNC_STALE_RUN_AFTER_SECONDS:-900}
       ODOO_URL: http://odoo:8069
       ODOO_DATABASE: ${ODOO_DATABASE:-odoo}
       ODOO_USERNAME: ${ODOO_USERNAME:-admin}
       ODOO_PASSWORD: ${ODOO_PASSWORD:-admin}
       ODOO_REQUEST_TIMEOUT_SECONDS: ${ODOO_REQUEST_TIMEOUT_SECONDS:-10}
-      ODOO_PAGE_SIZE: ${ODOO_PAGE_SIZE:-100}
-      ODOO_MAX_PAGE_SIZE: ${ODOO_MAX_PAGE_SIZE:-500}
+      ODOO_PAGE_SIZE: ${ODOO_PAGE_SIZE:-200}
+      ODOO_MAX_PAGE_SIZE: ${ODOO_MAX_PAGE_SIZE:-1000}
       ODOO_RETRY_ATTEMPTS: ${ODOO_RETRY_ATTEMPTS:-3}
       ODOO_RETRY_BASE_DELAY_SECONDS: ${ODOO_RETRY_BASE_DELAY_SECONDS:-0.2}
       ODOO_RETRY_MAX_DELAY_SECONDS: ${ODOO_RETRY_MAX_DELAY_SECONDS:-2}
@@ -211,13 +227,15 @@ services:
       SYNC_DB_MAX_OVERFLOW: ${SYNC_DB_MAX_OVERFLOW:-10}
       SYNC_DB_POOL_TIMEOUT_SECONDS: ${SYNC_DB_POOL_TIMEOUT_SECONDS:-30}
       SYNC_DB_POOL_RECYCLE_SECONDS: ${SYNC_DB_POOL_RECYCLE_SECONDS:-1800}
+      SYNC_LOCK_KEY: ${SYNC_LOCK_KEY:-6809341721997645011}
+      SYNC_STALE_RUN_AFTER_SECONDS: ${SYNC_STALE_RUN_AFTER_SECONDS:-900}
       ODOO_URL: http://odoo:8069
       ODOO_DATABASE: ${ODOO_DATABASE:-odoo}
       ODOO_USERNAME: ${ODOO_USERNAME:-admin}
       ODOO_PASSWORD: ${ODOO_PASSWORD:-admin}
       ODOO_REQUEST_TIMEOUT_SECONDS: ${ODOO_REQUEST_TIMEOUT_SECONDS:-10}
-      ODOO_PAGE_SIZE: ${ODOO_PAGE_SIZE:-100}
-      ODOO_MAX_PAGE_SIZE: ${ODOO_MAX_PAGE_SIZE:-500}
+      ODOO_PAGE_SIZE: ${ODOO_PAGE_SIZE:-200}
+      ODOO_MAX_PAGE_SIZE: ${ODOO_MAX_PAGE_SIZE:-1000}
       ODOO_RETRY_ATTEMPTS: ${ODOO_RETRY_ATTEMPTS:-3}
       ODOO_RETRY_BASE_DELAY_SECONDS: ${ODOO_RETRY_BASE_DELAY_SECONDS:-0.2}
       ODOO_RETRY_MAX_DELAY_SECONDS: ${ODOO_RETRY_MAX_DELAY_SECONDS:-2}

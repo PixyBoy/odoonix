@@ -14,6 +14,7 @@ from odoo_sync.application.services import (
 from odoo_sync.config import Settings
 from odoo_sync.infrastructure.database.engine import create_engine
 from odoo_sync.infrastructure.database.session import create_session_factory
+from odoo_sync.infrastructure.database.sync_execution_lock import PostgresSyncExecutionLock
 from odoo_sync.infrastructure.database.unit_of_work import SqlAlchemyUnitOfWork
 from odoo_sync.infrastructure.logging import configure_logging
 from odoo_sync.infrastructure.odoo import OdooERPAdapter, OdooXmlRpcClient
@@ -43,6 +44,7 @@ def create_application(*, install_signals: bool = True) -> Application:
 
     odoo_client = OdooXmlRpcClient(settings)
     odoo_adapter = OdooERPAdapter(odoo_client, settings)
+    execution_lock = PostgresSyncExecutionLock(engine, settings.sync_lock_key, logger)
     shutdown = ShutdownSignal()
     if install_signals:
         shutdown.install()
@@ -63,6 +65,8 @@ def create_application(*, install_signals: bool = True) -> Application:
             shutdown,
             sanitizer,
             logger,
+            execution_lock,
+            settings.sync_stale_run_after_seconds,
         ),
         sync_status_service=SyncStatusService(uow_factory),
     )

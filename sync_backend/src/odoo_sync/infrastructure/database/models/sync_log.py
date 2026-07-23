@@ -30,6 +30,7 @@ class SyncLog(Base):
             "operation IN ('fetch', 'map', 'insert', 'update', 'skip')", name="valid_operation"
         ),
         CheckConstraint("status IN ('success', 'error', 'skipped')", name="valid_sync_log_status"),
+        Index("ix_sync_logs_sync_run_id", "sync_run_id"),
         Index(
             "ix_sync_logs_sync_run_id_entity_type_status", "sync_run_id", "entity_type", "status"
         ),

@@ -7,6 +7,10 @@ from odoo_sync.application.ports.repositories import (
     SyncLogRepository,
     SyncRunRepository,
 )
+from odoo_sync.application.ports.sync_execution_lock import (
+    SyncAlreadyRunningError,
+    SyncExecutionLock,
+)
 from odoo_sync.application.ports.unit_of_work import UnitOfWork, UnitOfWorkFactory
 
 __all__ = [
@@ -16,6 +20,8 @@ __all__ = [
     "ProductRepository",
     "SaleOrderLineRepository",
     "SaleOrderRepository",
+    "SyncAlreadyRunningError",
+    "SyncExecutionLock",
     "SyncLogRepository",
     "SyncRunRepository",
     "UnitOfWork",

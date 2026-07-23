@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import Any, cast
 
-from sqlalchemy import desc, select
+from sqlalchemy import desc, select, update
+from sqlalchemy.engine import CursorResult
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -66,6 +68,28 @@ class SqlAlchemySyncRunRepository:
             )
             .order_by(desc(SyncRun.watermark_to), desc(SyncRun.id))
         )
+
+    def fail_stale_running_runs(
+        self,
+        *,
+        started_before: datetime,
+        finished_at: datetime,
+        reason: str,
+    ) -> int:
+        if started_before.tzinfo is None or started_before.utcoffset() is None:
+            raise TransactionStateError("stale cutoff must be timezone-aware")
+        if finished_at.tzinfo is None or finished_at.utcoffset() is None:
+            raise TransactionStateError("stale finish time must be timezone-aware")
+        result = self.session.execute(
+            update(SyncRun)
+            .where(SyncRun.status == "running", SyncRun.started_at < started_before)
+            .values(
+                status="failed",
+                finished_at=finished_at,
+                error_summary=reason[:1000],
+            )
+        )
+        return cast(CursorResult[Any], result).rowcount or 0
 
     def mark_running(self, sync_run: SyncRun) -> SyncRun:
         sync_run.status = "running"

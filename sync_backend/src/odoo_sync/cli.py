@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from pydantic import ValidationError
 
 from odoo_sync.application.exceptions import MissingIncrementalBaselineError, SyncFatalError
+from odoo_sync.application.ports import SyncAlreadyRunningError
 from odoo_sync.application.services.sync_status_service import SyncRunNotFoundError
 from odoo_sync.bootstrap import create_application
 from odoo_sync.domain.exceptions import ContractValidationError
@@ -17,6 +18,7 @@ from odoo_sync.presentation.cli.exit_codes import (
     COMPLETED_WITH_ERRORS,
     FATAL_FAILURE,
     INVALID_COMMAND_OR_CONFIG,
+    SYNC_ALREADY_RUNNING,
 )
 from odoo_sync.presentation.cli.output import json_line, status_summary, sync_summary
 
@@ -83,6 +85,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     except SyncRunNotFoundError as exc:
         print(str(exc), file=sys.stderr)
         return FATAL_FAILURE
+    except SyncAlreadyRunningError as exc:
+        print(str(exc), file=sys.stderr)
+        return SYNC_ALREADY_RUNNING
     except SyncFatalError as exc:
         print(str(exc), file=sys.stderr)
         return FATAL_FAILURE

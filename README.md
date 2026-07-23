@@ -53,6 +53,17 @@ docker compose up --build
 This initializes Odoo, seeds deterministic data, runs `sync-migrate`, and runs
 one full sync through the `sync` service.
 
+### Backend Verification
+
+```bash
+./scripts/verify_backend.sh
+```
+
+Technical notes:
+
+- [Reliability and recovery](docs/technical/reliability-and-recovery.md)
+- [Performance and quality gates](docs/technical/performance-and-quality-gates.md)
+
 ### Detached Startup
 
 ```bash

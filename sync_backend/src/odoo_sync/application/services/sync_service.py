@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, TypeVar, cast
 
 from odoo_sync.application.exceptions import (
@@ -12,7 +12,13 @@ from odoo_sync.application.exceptions import (
     SyncFatalError,
     SyncLogPersistenceError,
 )
-from odoo_sync.application.ports import ERPReader, UnitOfWork, UnitOfWorkFactory
+from odoo_sync.application.ports import (
+    ERPReader,
+    SyncAlreadyRunningError,
+    SyncExecutionLock,
+    UnitOfWork,
+    UnitOfWorkFactory,
+)
 from odoo_sync.application.services.payload_sanitizer import PayloadSanitizer
 from odoo_sync.application.services.shutdown import ShutdownSignal
 from odoo_sync.application.services.sync_clock import SyncClock, normalize_clock_value
@@ -72,6 +78,19 @@ class RunState:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class PageDependencyIds:
+    contacts: dict[int, int] = field(default_factory=dict)
+    products: dict[int, int] = field(default_factory=dict)
+    sale_orders: dict[int, int] = field(default_factory=dict)
+
+
+class MissingPageDependencyError(RuntimeError):
+    def __init__(self, message: str, *, context: dict[str, int | str]) -> None:
+        super().__init__(message)
+        self.context = context
+
+
 class SyncService:
     def __init__(
         self,
@@ -81,6 +100,8 @@ class SyncService:
         shutdown: ShutdownSignal,
         sanitizer: PayloadSanitizer,
         logger: Any,
+        execution_lock: SyncExecutionLock,
+        stale_run_after_seconds: int,
     ) -> None:
         self.erp_reader = erp_reader
         self.unit_of_work_factory = unit_of_work_factory
@@ -88,11 +109,26 @@ class SyncService:
         self.shutdown = shutdown
         self.sanitizer = sanitizer
         self.logger = logger
+        self.execution_lock = execution_lock
+        self.stale_run_after_seconds = stale_run_after_seconds
 
     def run(self, request: SyncRequest) -> SyncResult:
+        try:
+            with self.execution_lock.acquire():
+                return self._run_locked(request)
+        except SyncAlreadyRunningError:
+            self.logger.warning(
+                "sync_lock_contention",
+                sync_type=request.sync_type.value,
+                reason_code="sync_already_running",
+            )
+            raise
+
+    def _run_locked(self, request: SyncRequest) -> SyncResult:
         state: RunState | None = None
         try:
             watermark_to = normalize_clock_value(self.clock())
+            self._reconcile_stale_running_runs(watermark_to)
             watermark_from = self._resolve_watermark_from(request)
             state = self._create_run(request.sync_type, watermark_from, watermark_to)
             self._mark_running(state.sync_run_id)
@@ -129,6 +165,24 @@ class SyncService:
             if isinstance(exc, SyncFatalError):
                 raise
             raise SyncFatalError(self.sanitizer.message(exc)) from exc
+
+    def _reconcile_stale_running_runs(self, now: datetime) -> None:
+        cutoff = now - timedelta(seconds=self.stale_run_after_seconds)
+        reason = "stale running sync run reconciled before new sync"
+        with self.unit_of_work_factory() as uow:
+            reconciled_count = uow.sync_runs.fail_stale_running_runs(
+                started_before=cutoff,
+                finished_at=now,
+                reason=reason,
+            )
+            uow.commit()
+        if reconciled_count:
+            self.logger.warning(
+                "stale_sync_runs_reconciled",
+                reconciled_count=reconciled_count,
+                cutoff_timestamp=cutoff,
+                reason_code="stale_running_sync_run",
+            )
 
     def _resolve_watermark_from(self, request: SyncRequest) -> datetime | None:
         if request.sync_type == SyncType.FULL:
@@ -219,6 +273,7 @@ class SyncService:
         page: ReadPage[T],
         counters: MutableCounters,
     ) -> None:
+        dependency_ids = self._resolve_page_dependency_ids(entity, page)
         for outcome in page.items:
             if self.shutdown.requested:
                 break
@@ -244,7 +299,29 @@ class SyncService:
                     error_type=outcome.error.error_type,
                 )
                 continue
-            self._persist_record(state.sync_run_id, entity, outcome, counters)
+            self._persist_record(state.sync_run_id, entity, outcome, counters, dependency_ids)
+
+    def _resolve_page_dependency_ids(
+        self,
+        entity: SyncEntity,
+        page: ReadPage[Any],
+    ) -> PageDependencyIds:
+        records = [outcome.data for outcome in page.items if outcome.data is not None]
+        if entity == SyncEntity.SALE_ORDER:
+            contact_odoo_ids = [record.customer_odoo_id for record in records]
+            with self.unit_of_work_factory() as uow:
+                contacts = uow.contacts.get_ids_by_odoo_ids(contact_odoo_ids)
+                uow.commit()
+            return PageDependencyIds(contacts=contacts)
+        if entity == SyncEntity.SALE_ORDER_LINE:
+            sale_order_odoo_ids = [record.sale_order_odoo_id for record in records]
+            product_odoo_ids = [record.product_odoo_id for record in records]
+            with self.unit_of_work_factory() as uow:
+                sale_order_ids_by_odoo = uow.sale_orders.get_ids_by_odoo_ids(sale_order_odoo_ids)
+                products = uow.products.get_ids_by_odoo_ids(product_odoo_ids)
+                uow.commit()
+            return PageDependencyIds(products=products, sale_orders=sale_order_ids_by_odoo)
+        return PageDependencyIds()
 
     def _persist_record(
         self,
@@ -252,6 +329,7 @@ class SyncService:
         entity: SyncEntity,
         outcome: ReadOutcome[T],
         counters: MutableCounters,
+        dependency_ids: PageDependencyIds,
     ) -> None:
         assert outcome.data is not None
         operation = "insert"
@@ -261,7 +339,7 @@ class SyncService:
                 operation = (
                     "update" if repo.get_by_odoo_id(outcome.odoo_id) is not None else "insert"
                 )
-                result = repo.upsert(outcome.data)
+                result = self._upsert_with_page_dependencies(repo, entity, outcome, dependency_ids)
                 uow.commit()
             if result.action == PersistenceAction.INSERTED:
                 counters.inserted += 1
@@ -314,6 +392,51 @@ class SyncService:
                 status="error",
                 error_type=type(exc).__name__,
             )
+
+    def _upsert_with_page_dependencies(
+        self,
+        repo: Any,
+        entity: SyncEntity,
+        outcome: ReadOutcome[T],
+        dependency_ids: PageDependencyIds,
+    ) -> Any:
+        assert outcome.data is not None
+        if entity == SyncEntity.SALE_ORDER:
+            order_data = outcome.data
+            assert isinstance(order_data, SaleOrderData)
+            customer_id = dependency_ids.contacts.get(order_data.customer_odoo_id)
+            if customer_id is None:
+                raise MissingPageDependencyError(
+                    "contact dependency is missing",
+                    context={
+                        "entity_type": "sale_order",
+                        "missing_odoo_id": order_data.customer_odoo_id,
+                    },
+                )
+            return repo.upsert_with_customer_id(order_data, customer_id)
+        if entity == SyncEntity.SALE_ORDER_LINE:
+            line_data = outcome.data
+            assert isinstance(line_data, SaleOrderLineData)
+            sale_order_id = dependency_ids.sale_orders.get(line_data.sale_order_odoo_id)
+            if sale_order_id is None:
+                raise MissingPageDependencyError(
+                    "sale order dependency is missing",
+                    context={
+                        "entity_type": "sale_order_line",
+                        "missing_odoo_id": line_data.sale_order_odoo_id,
+                    },
+                )
+            product_id = dependency_ids.products.get(line_data.product_odoo_id)
+            if product_id is None:
+                raise MissingPageDependencyError(
+                    "product dependency is missing",
+                    context={
+                        "entity_type": "sale_order_line",
+                        "missing_odoo_id": line_data.product_odoo_id,
+                    },
+                )
+            return repo.upsert_with_internal_ids(line_data, sale_order_id, product_id)
+        return repo.upsert(outcome.data)
 
     def _persist_error_log(
         self,

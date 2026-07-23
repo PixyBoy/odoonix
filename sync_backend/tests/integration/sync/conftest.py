@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Protocol
@@ -153,8 +154,16 @@ class RecordingLogger:
     def debug(self, event: str, **kwargs: Any) -> None:
         self.events.append((event, kwargs))
 
+    def warning(self, event: str, **kwargs: Any) -> None:
+        self.events.append((event, kwargs))
+
     def error(self, event: str, **kwargs: Any) -> None:
         self.events.append((event, kwargs))
+
+
+class NoopSyncExecutionLock:
+    def acquire(self) -> AbstractContextManager[None]:
+        return nullcontext()
 
 
 class ServiceFactory(Protocol):
@@ -193,6 +202,8 @@ def service_factory(uow_factory: UowFactory) -> ServiceFactory:
             shutdown_signal,
             PayloadSanitizer(),
             logger or RecordingLogger(shutdown_signal),
+            NoopSyncExecutionLock(),
+            900,
         )
 
     return make

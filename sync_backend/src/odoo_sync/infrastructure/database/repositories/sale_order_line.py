@@ -43,10 +43,18 @@ class SqlAlchemySaleOrderLineRepository:
                 "product dependency is missing",
                 context={"entity_type": "sale_order_line", "missing_odoo_id": data.product_odoo_id},
             )
+        return self.upsert_with_internal_ids(data, sale_order.id, product.id)
+
+    def upsert_with_internal_ids(
+        self,
+        data: SaleOrderLineData,
+        sale_order_id: int,
+        product_id: int,
+    ) -> PersistenceResult[SaleOrderLine]:
         existing = self.get_by_odoo_id(data.odoo_id)
         values = {
-            "sale_order_id": sale_order.id,
-            "product_id": product.id,
+            "sale_order_id": sale_order_id,
+            "product_id": product_id,
             "quantity": data.quantity,
             "unit_price": data.unit_price,
             "subtotal": data.subtotal,

@@ -16,7 +16,8 @@ dependencies = [
 [dependency-groups]
 dev = [
     "mypy>=1.10,<2",
-    "pytest>=8.2,<9",
+    "pip-audit>=2.7,<3",
+    "pytest>=9.0.3,<10",
     "pytest-cov>=5,<8",
     "pytest-mock>=3.14,<4",
     "ruff>=0.5,<1",
@@ -65,11 +66,14 @@ addopts = [
     "--strict-config",
     "--strict-markers",
     "--cov=odoo_sync",
+    "--cov-branch",
     "--cov-report=term-missing",
 ]
 markers = [
     "unit: fast tests that do not require PostgreSQL",
     "integration: tests that require a real PostgreSQL database",
+    "e2e: tests that require the full Docker Compose stack",
     "odoo_integration: tests that require a live Odoo XML-RPC service",
     "end_to_end: tests that require live Odoo and PostgreSQL services",
+    "performance: deterministic scalability and memory regression tests",
 ]

@@ -3,7 +3,17 @@ from __future__ import annotations
 from datetime import datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, Identity, Integer, String, Text, func
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    Identity,
+    Index,
+    Integer,
+    String,
+    Text,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from odoo_sync.infrastructure.database.base import Base
@@ -30,6 +40,8 @@ class SyncRun(Base):
             "finished_at IS NULL OR finished_at >= started_at",
             name="finished_at_after_started_at",
         ),
+        Index("ix_sync_runs_status_started_at", "status", "started_at"),
+        Index("ix_sync_runs_started_at", "started_at"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)

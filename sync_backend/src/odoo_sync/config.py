@@ -43,8 +43,8 @@ class Settings(BaseSettings):
         alias="ODOO_REQUEST_TIMEOUT_SECONDS",
         gt=0,
     )
-    odoo_page_size: int = Field(default=100, alias="ODOO_PAGE_SIZE", ge=1)
-    odoo_max_page_size: int = Field(default=500, alias="ODOO_MAX_PAGE_SIZE", ge=1)
+    odoo_page_size: int = Field(default=200, alias="ODOO_PAGE_SIZE", ge=1, le=1000)
+    odoo_max_page_size: int = Field(default=1000, alias="ODOO_MAX_PAGE_SIZE", ge=1, le=1000)
     odoo_retry_attempts: int = Field(default=3, alias="ODOO_RETRY_ATTEMPTS", ge=1)
     odoo_retry_base_delay_seconds: float = Field(
         default=0.2,
@@ -75,6 +75,17 @@ class Settings(BaseSettings):
         alias="SYNC_LOG_PAYLOAD_MAX_DEPTH",
         ge=1,
         le=10,
+    )
+    sync_lock_key: int = Field(
+        default=6_809_341_721_997_645_011,
+        alias="SYNC_LOCK_KEY",
+        ge=-(2**63),
+        le=2**63 - 1,
+    )
+    sync_stale_run_after_seconds: int = Field(
+        default=900,
+        alias="SYNC_STALE_RUN_AFTER_SECONDS",
+        ge=60,
     )
 
     @field_validator(
@@ -173,6 +184,8 @@ class Settings(BaseSettings):
             "sync_error_message_max_length": self.sync_error_message_max_length,
             "sync_error_summary_max_length": self.sync_error_summary_max_length,
             "sync_log_payload_max_depth": self.sync_log_payload_max_depth,
+            "sync_lock_key": self.sync_lock_key,
+            "sync_stale_run_after_seconds": self.sync_stale_run_after_seconds,
         }
 
 
