@@ -146,6 +146,47 @@ services:
     networks:
       - odoonix-sync
 
+  sync:
+    build:
+      context: ./sync_backend
+      target: runtime
+    restart: "no"
+    depends_on:
+      odoo-seed:
+        condition: service_completed_successfully
+      sync-migrate:
+        condition: service_completed_successfully
+    environment:
+      SYNC_DB_HOST: sync-db
+      SYNC_DB_PORT: 5432
+      SYNC_DB_NAME: ${SYNC_DB_NAME:-odoonix_sync}
+      SYNC_DB_USER: ${SYNC_DB_USER:-sync}
+      SYNC_DB_PASSWORD: ${SYNC_DB_PASSWORD:-sync}
+      SYNC_DB_ECHO: ${SYNC_DB_ECHO:-false}
+      SYNC_DB_POOL_SIZE: ${SYNC_DB_POOL_SIZE:-5}
+      SYNC_DB_MAX_OVERFLOW: ${SYNC_DB_MAX_OVERFLOW:-10}
+      SYNC_DB_POOL_TIMEOUT_SECONDS: ${SYNC_DB_POOL_TIMEOUT_SECONDS:-30}
+      SYNC_DB_POOL_RECYCLE_SECONDS: ${SYNC_DB_POOL_RECYCLE_SECONDS:-1800}
+      ODOO_URL: http://odoo:8069
+      ODOO_DATABASE: ${ODOO_DATABASE:-odoo}
+      ODOO_USERNAME: ${ODOO_USERNAME:-admin}
+      ODOO_PASSWORD: ${ODOO_PASSWORD:-admin}
+      ODOO_REQUEST_TIMEOUT_SECONDS: ${ODOO_REQUEST_TIMEOUT_SECONDS:-10}
+      ODOO_PAGE_SIZE: ${ODOO_PAGE_SIZE:-100}
+      ODOO_MAX_PAGE_SIZE: ${ODOO_MAX_PAGE_SIZE:-500}
+      ODOO_RETRY_ATTEMPTS: ${ODOO_RETRY_ATTEMPTS:-3}
+      ODOO_RETRY_BASE_DELAY_SECONDS: ${ODOO_RETRY_BASE_DELAY_SECONDS:-0.2}
+      ODOO_RETRY_MAX_DELAY_SECONDS: ${ODOO_RETRY_MAX_DELAY_SECONDS:-2}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      SYNC_ERROR_MESSAGE_MAX_LENGTH: ${SYNC_ERROR_MESSAGE_MAX_LENGTH:-500}
+      SYNC_ERROR_SUMMARY_MAX_LENGTH: ${SYNC_ERROR_SUMMARY_MAX_LENGTH:-1000}
+      SYNC_LOG_PAYLOAD_MAX_DEPTH: ${SYNC_LOG_PAYLOAD_MAX_DEPTH:-3}
+    working_dir: /app
+    command: ["python", "-m", "odoo_sync", "sync", "--full"]
+    networks:
+      - odoonix-sync
+
   sync-backend-test:
     profiles: ["test"]
     build:
@@ -180,8 +221,14 @@ services:
       ODOO_RETRY_ATTEMPTS: ${ODOO_RETRY_ATTEMPTS:-3}
       ODOO_RETRY_BASE_DELAY_SECONDS: ${ODOO_RETRY_BASE_DELAY_SECONDS:-0.2}
       ODOO_RETRY_MAX_DELAY_SECONDS: ${ODOO_RETRY_MAX_DELAY_SECONDS:-2}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      SYNC_ERROR_MESSAGE_MAX_LENGTH: ${SYNC_ERROR_MESSAGE_MAX_LENGTH:-500}
+      SYNC_ERROR_SUMMARY_MAX_LENGTH: ${SYNC_ERROR_SUMMARY_MAX_LENGTH:-1000}
+      SYNC_LOG_PAYLOAD_MAX_DEPTH: ${SYNC_LOG_PAYLOAD_MAX_DEPTH:-3}
     working_dir: /app
-    command: ["pytest", "-m", "unit or integration or odoo_integration", "-v"]
+    command:
+      ["pytest", "-m", "unit or integration or odoo_integration or end_to_end", "-v"]
     networks:
       - odoonix-sync
 

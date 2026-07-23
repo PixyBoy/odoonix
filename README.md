@@ -50,7 +50,8 @@ test-data seeding for the synchronization assessment.
 docker compose up --build
 ```
 
-This also runs `sync-migrate` to apply Sync database migrations.
+This initializes Odoo, seeds deterministic data, runs `sync-migrate`, and runs
+one full sync through the `sync` service.
 
 ### Detached Startup
 
@@ -72,6 +73,7 @@ docker compose logs odoo-init
 docker compose logs odoo-seed
 docker compose logs -f odoo-db
 docker compose logs -f sync-db
+docker compose logs sync
 ```
 
 ### Odoo Access
@@ -123,6 +125,8 @@ docker compose down --volumes
 - `odoo`: Long-running Odoo 17 application service.
 - `odoo-seed`: One-shot XML-RPC seeder for deterministic assessment data.
 - `sync-db`: PostgreSQL 15 database for the Python sync backend.
+- `sync-migrate`: One-shot Alembic migration runner for Sync PostgreSQL.
+- `sync`: One-shot Odoo-to-Sync PostgreSQL synchronization CLI.
 
 ### Environment Variables
 
@@ -131,8 +135,6 @@ development defaults, so the stack can start without a `.env` file.
 
 All example credentials are development-only. Replace them before using this
 outside local development.
-
-### Current Scope
 
 ### Seed Purpose
 
@@ -160,6 +162,14 @@ docker compose run --rm odoo-seed
 docker compose run --rm sync-migrate
 ```
 
+### Synchronization CLI
+
+```bash
+docker compose run --rm sync python -m odoo_sync sync --full --output json
+docker compose run --rm sync python -m odoo_sync sync --incremental --output json
+docker compose run --rm sync python -m odoo_sync status --output json
+```
+
 ### Backend Tests
 
 ```bash
@@ -178,6 +188,15 @@ Live Odoo adapter tests can be selected independently:
 ```bash
 docker compose --profile test run --rm sync-backend-test \
   uv run pytest -m odoo_integration -v
+```
+
+Sync integration and end-to-end tests can be selected independently:
+
+```bash
+docker compose --profile test run --rm sync-backend-test \
+  uv run pytest tests/integration/sync -v
+docker compose --profile test run --rm sync-backend-test \
+  uv run pytest tests/end_to_end -v
 ```
 
 The backend test container uses `http://odoo:8069` for XML-RPC access and waits
@@ -207,7 +226,7 @@ matching records unchanged. Repeated execution does not create duplicates.
 
 ### Current Scope
 
-This repository does not yet include:
-
-- Python synchronization logic
-- Automated synchronization
+The synchronization engine supports full sync, incremental sync, per-record
+transaction isolation, sync run tracking, sync log errors, structured JSON logs,
+and a one-shot Docker CLI. Deletion synchronization and scheduling are outside
+scope.

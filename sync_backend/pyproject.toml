@@ -9,6 +9,7 @@ dependencies = [
     "pydantic>=2.7,<3",
     "pydantic-settings>=2.3,<3",
     "sqlalchemy>=2.0,<3",
+    "structlog>=25,<26",
     "tenacity>=9,<10",
 ]
 
@@ -70,4 +71,5 @@ markers = [
     "unit: fast tests that do not require PostgreSQL",
     "integration: tests that require a real PostgreSQL database",
     "odoo_integration: tests that require a live Odoo XML-RPC service",
+    "end_to_end: tests that require live Odoo and PostgreSQL services",
 ]

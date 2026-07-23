@@ -56,6 +56,26 @@ class Settings(BaseSettings):
         alias="ODOO_RETRY_MAX_DELAY_SECONDS",
         gt=0,
     )
+    log_level: str = Field(default="INFO", alias="LOG_LEVEL")
+    log_format: str = Field(default="json", alias="LOG_FORMAT")
+    sync_error_message_max_length: int = Field(
+        default=500,
+        alias="SYNC_ERROR_MESSAGE_MAX_LENGTH",
+        ge=50,
+        le=5000,
+    )
+    sync_error_summary_max_length: int = Field(
+        default=1000,
+        alias="SYNC_ERROR_SUMMARY_MAX_LENGTH",
+        ge=50,
+        le=10000,
+    )
+    sync_log_payload_max_depth: int = Field(
+        default=3,
+        alias="SYNC_LOG_PAYLOAD_MAX_DEPTH",
+        ge=1,
+        le=10,
+    )
 
     @field_validator(
         "sync_db_host",
@@ -110,6 +130,10 @@ class Settings(BaseSettings):
             raise ValueError("ODOO_PAGE_SIZE must not exceed ODOO_MAX_PAGE_SIZE")
         if self.odoo_retry_base_delay_seconds > self.odoo_retry_max_delay_seconds:
             raise ValueError("ODOO_RETRY_BASE_DELAY_SECONDS must not exceed max delay")
+        if self.log_format not in {"json", "console"}:
+            raise ValueError("LOG_FORMAT must be json or console")
+        if self.log_level.upper() not in {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}:
+            raise ValueError("LOG_LEVEL is invalid")
         return self
 
     def sqlalchemy_url(self, database: str | None = None) -> URL:
@@ -144,6 +168,11 @@ class Settings(BaseSettings):
             "odoo_retry_attempts": self.odoo_retry_attempts,
             "odoo_retry_base_delay_seconds": self.odoo_retry_base_delay_seconds,
             "odoo_retry_max_delay_seconds": self.odoo_retry_max_delay_seconds,
+            "log_level": self.log_level,
+            "log_format": self.log_format,
+            "sync_error_message_max_length": self.sync_error_message_max_length,
+            "sync_error_summary_max_length": self.sync_error_summary_max_length,
+            "sync_log_payload_max_depth": self.sync_log_payload_max_depth,
         }
 
 

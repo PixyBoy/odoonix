@@ -7,7 +7,8 @@ from typing import Any, Protocol, TypeVar
 from odoo_sync.application.ports import ConnectionInfo
 from odoo_sync.config import Settings
 from odoo_sync.domain.contracts import ContactData, ProductData, SaleOrderData, SaleOrderLineData
-from odoo_sync.domain.pagination import FetchPageRequest, HasOdooId, Page
+from odoo_sync.domain.pagination import FetchPageRequest, HasOdooId
+from odoo_sync.domain.read_outcome import ReadOutcome, ReadPage, ReadRecordError
 from odoo_sync.infrastructure.odoo.exceptions import OdooResponseError
 from odoo_sync.infrastructure.odoo.mappers import (
     map_contact,
@@ -70,17 +71,24 @@ class OdooERPAdapter:
     def check_connection(self) -> ConnectionInfo:
         return self.client.check_connection()
 
-    def fetch_contacts_page(self, request: FetchPageRequest) -> Page[ContactData]:
-        return self._fetch_page("res.partner", CONTACT_FIELDS, request, map_contact)
+    def fetch_contacts_page(self, request: FetchPageRequest) -> ReadPage[ContactData]:
+        return self._fetch_page("contact", "res.partner", CONTACT_FIELDS, request, map_contact)
 
-    def fetch_products_page(self, request: FetchPageRequest) -> Page[ProductData]:
-        return self._fetch_page("product.product", PRODUCT_FIELDS, request, map_product)
+    def fetch_products_page(self, request: FetchPageRequest) -> ReadPage[ProductData]:
+        return self._fetch_page("product", "product.product", PRODUCT_FIELDS, request, map_product)
 
-    def fetch_sale_orders_page(self, request: FetchPageRequest) -> Page[SaleOrderData]:
-        return self._fetch_page("sale.order", SALE_ORDER_FIELDS, request, map_sale_order)
-
-    def fetch_sale_order_lines_page(self, request: FetchPageRequest) -> Page[SaleOrderLineData]:
+    def fetch_sale_orders_page(self, request: FetchPageRequest) -> ReadPage[SaleOrderData]:
         return self._fetch_page(
+            "sale_order",
+            "sale.order",
+            SALE_ORDER_FIELDS,
+            request,
+            map_sale_order,
+        )
+
+    def fetch_sale_order_lines_page(self, request: FetchPageRequest) -> ReadPage[SaleOrderLineData]:
+        return self._fetch_page(
+            "sale_order_line",
             "sale.order.line",
             SALE_ORDER_LINE_FIELDS,
             request,
@@ -89,11 +97,12 @@ class OdooERPAdapter:
 
     def _fetch_page(
         self,
+        entity_type: str,
         model: str,
         fields: list[str],
         request: FetchPageRequest,
         mapper: Callable[[RawRecord], T],
-    ) -> Page[T]:
+    ) -> ReadPage[T]:
         if request.page_size > self.settings.odoo_max_page_size:
             raise OdooResponseError("requested page size exceeds configured maximum")
         domain = build_domain(request)
@@ -106,10 +115,14 @@ class OdooERPAdapter:
         records = validate_record_list(raw_result, model)
         has_more = len(records) > request.page_size
         visible_records = records[: request.page_size]
-        items = tuple(mapper(record) for record in visible_records)
-        if not items:
-            return Page(items=(), next_after_id=None, has_more=False)
-        return Page(items=items, next_after_id=items[-1].odoo_id, has_more=has_more)
+        outcomes = tuple(map_record(entity_type, record, mapper) for record in visible_records)
+        if not outcomes:
+            return ReadPage(items=(), next_after_id=None, has_more=False)
+        return ReadPage(
+            items=outcomes,
+            next_after_id=outcomes[-1].odoo_id,
+            has_more=has_more,
+        )
 
 
 def build_domain(request: FetchPageRequest) -> list[list[Any]]:
@@ -145,3 +158,72 @@ def validate_record_list(raw_result: Any, model: str) -> list[RawRecord]:
         previous_id = raw_id
         records.append(raw_record)
     return records
+
+
+def map_record(
+    entity_type: str,
+    raw_record: RawRecord,
+    mapper: Callable[[RawRecord], T],
+) -> ReadOutcome[T]:
+    raw_id = raw_record["id"]
+    try:
+        return ReadOutcome(odoo_id=raw_id, data=mapper(raw_record))
+    except Exception as exc:
+        return ReadOutcome(
+            odoo_id=raw_id,
+            error=ReadRecordError(
+                entity_type=entity_type,
+                odoo_id=raw_id,
+                error_type=type(exc).__name__,
+                message=safe_message(exc),
+                field_name=infer_field_name(exc),
+                safe_context=safe_mapping_context(entity_type, raw_record, exc),
+            ),
+        )
+
+
+def safe_message(exc: Exception) -> str:
+    message = str(exc).strip()
+    if not message:
+        message = type(exc).__name__
+    return message[:300]
+
+
+def infer_field_name(exc: Exception) -> str | None:
+    message = str(exc)
+    if " must " in message:
+        return message.split(" must ", 1)[0].strip() or None
+    if " is " in message:
+        return message.split(" is ", 1)[0].strip() or None
+    return None
+
+
+def safe_mapping_context(
+    entity_type: str,
+    raw_record: RawRecord,
+    exc: Exception,
+) -> dict[str, object]:
+    context: dict[str, object] = {
+        "entity_type": entity_type,
+        "odoo_id": raw_record["id"],
+        "error_category": type(exc).__name__,
+    }
+    for source_key, target_key in (
+        ("name", "name"),
+        ("default_code", "internal_reference"),
+        ("order_id", "order_id"),
+        ("product_id", "product_id"),
+    ):
+        value = raw_record.get(source_key)
+        if isinstance(value, str):
+            context[target_key] = value[:80]
+        elif isinstance(value, int) and not isinstance(value, bool):
+            context[target_key] = value
+        elif (
+            isinstance(value, list)
+            and value
+            and isinstance(value[0], int)
+            and not isinstance(value[0], bool)
+        ):
+            context[target_key] = value[0]
+    return context

@@ -60,6 +60,7 @@ def test_adapter_uses_exact_search_read_contract_and_lookahead() -> None:
     page = adapter.fetch_contacts_page(request)
 
     assert [item.odoo_id for item in page.items] == [1, 2]
+    assert [item.data.odoo_id for item in page.items if item.data is not None] == [1, 2]
     assert page.has_more is True
     assert page.next_after_id == 2
     model, method, args, kwargs = client.calls[0]

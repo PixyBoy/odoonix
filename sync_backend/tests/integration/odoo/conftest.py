@@ -6,7 +6,8 @@ from typing import Any
 import pytest
 
 from odoo_sync.config import Settings
-from odoo_sync.domain.pagination import FetchPageRequest, Page
+from odoo_sync.domain.pagination import FetchPageRequest
+from odoo_sync.domain.read_outcome import ReadPage
 from odoo_sync.infrastructure.odoo import OdooERPAdapter, OdooXmlRpcClient
 
 SEED_MODULE = "odoonix_sync_seed"
@@ -87,7 +88,7 @@ def seed_ids(odoo_client: OdooXmlRpcClient) -> dict[str, int]:
 
 
 def fetch_all_pages(
-    fetcher: Callable[[FetchPageRequest], Page[Any]],
+    fetcher: Callable[[FetchPageRequest], ReadPage[Any]],
     *,
     page_size: int = 20,
     updated_after: Any = None,
@@ -104,7 +105,10 @@ def fetch_all_pages(
                 updated_until=updated_until,
             )
         )
-        items.extend(page.items)
+        for outcome in page.items:
+            assert outcome.error is None
+            assert outcome.data is not None
+            items.append(outcome.data)
         if not page.has_more:
             break
         after_id = page.next_after_id

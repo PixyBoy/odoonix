@@ -56,6 +56,17 @@ class SqlAlchemySyncRunRepository:
             select(SyncRun).order_by(desc(SyncRun.started_at), desc(SyncRun.id))
         )
 
+    def get_latest_successful(self) -> SyncRun | None:
+        return self.session.scalar(
+            select(SyncRun)
+            .where(
+                SyncRun.status == "completed",
+                SyncRun.failed_count == 0,
+                SyncRun.watermark_to.is_not(None),
+            )
+            .order_by(desc(SyncRun.watermark_to), desc(SyncRun.id))
+        )
+
     def mark_running(self, sync_run: SyncRun) -> SyncRun:
         sync_run.status = "running"
         self._flush(sync_run)
