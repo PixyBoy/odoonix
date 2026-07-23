@@ -1,0 +1,106 @@
+services:
+  odoo-db:
+    image: postgres:15
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${ODOO_DB_NAME:-odoo}
+      POSTGRES_USER: ${ODOO_DB_USER:-odoo}
+      POSTGRES_PASSWORD: ${ODOO_DB_PASSWORD:-odoo}
+    ports:
+      - "127.0.0.1:${ODOO_DB_HOST_PORT:-5433}:5432"
+    volumes:
+      - odoo-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - odoonix-sync
+
+  odoo-init:
+    image: odoo:17.0
+    depends_on:
+      odoo-db:
+        condition: service_healthy
+    environment:
+      ODOO_DB_HOST: odoo-db
+      ODOO_DB_PORT: 5432
+      ODOO_DB_NAME: ${ODOO_DB_NAME:-odoo}
+      ODOO_DB_USER: ${ODOO_DB_USER:-odoo}
+      ODOO_DB_PASSWORD: ${ODOO_DB_PASSWORD:-odoo}
+      ODOO_ADMIN_PASSWORD: ${ODOO_ADMIN_PASSWORD:-admin}
+      LANG: C
+      LC_ALL: C
+    command: ["/bin/sh", "/usr/local/bin/init-odoo.sh"]
+    volumes:
+      - ./docker/odoo/odoo.conf:/etc/odoo/odoo.conf:ro
+      - ./docker/odoo/init-odoo.sh:/usr/local/bin/init-odoo.sh:ro
+      - ./:/mnt/extra-addons:ro
+      - odoo-web-data:/var/lib/odoo
+    networks:
+      - odoonix-sync
+
+  odoo:
+    image: odoo:17.0
+    restart: unless-stopped
+    depends_on:
+      odoo-init:
+        condition: service_completed_successfully
+    environment:
+      ODOO_DB_NAME: ${ODOO_DB_NAME:-odoo}
+      ODOO_DB_HOST: odoo-db
+      ODOO_DB_PORT: 5432
+      ODOO_DB_USER: ${ODOO_DB_USER:-odoo}
+      ODOO_DB_PASSWORD: ${ODOO_DB_PASSWORD:-odoo}
+      ODOO_ADMIN_PASSWORD: ${ODOO_ADMIN_PASSWORD:-admin}
+      LANG: C
+      LC_ALL: C
+    command: ["/bin/sh", "/usr/local/bin/run-odoo.sh"]
+    ports:
+      - "${ODOO_HTTP_HOST:-0.0.0.0}:${ODOO_HTTP_PORT:-8069}:8069"
+    volumes:
+      - ./docker/odoo/odoo.conf:/etc/odoo/odoo.conf:ro
+      - ./docker/odoo/run-odoo.sh:/usr/local/bin/run-odoo.sh:ro
+      - ./:/mnt/extra-addons:ro
+      - odoo-web-data:/var/lib/odoo
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python3 -c \"import os, urllib.request; db = os.environ.get('ODOO_DB_NAME', 'odoo'); urllib.request.urlopen(f'http://127.0.0.1:8069/web/login?db={db}', timeout=5).read(1)\"",
+        ]
+      interval: 10s
+      timeout: 6s
+      retries: 18
+      start_period: 90s
+    networks:
+      - odoonix-sync
+
+  sync-db:
+    image: postgres:15
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${SYNC_DB_NAME:-odoonix_sync}
+      POSTGRES_USER: ${SYNC_DB_USER:-sync}
+      POSTGRES_PASSWORD: ${SYNC_DB_PASSWORD:-sync}
+    ports:
+      - "127.0.0.1:${SYNC_DB_HOST_PORT:-5434}:5432"
+    volumes:
+      - sync-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - odoonix-sync
+
+networks:
+  odoonix-sync:
+    driver: bridge
+
+volumes:
+  odoo-db-data:
+  odoo-web-data:
+  sync-db-data:

@@ -86,3 +86,9 @@ docs/_build/
 
 # OCA rules
 !static/lib/
+
+# Local Docker Compose environment
+.env
+docker-data/
+postgres-data/
+odoo-data/
