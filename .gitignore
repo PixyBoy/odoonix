@@ -92,3 +92,9 @@ docs/_build/
 docker-data/
 postgres-data/
 odoo-data/
+
+# Sync backend local tooling
+sync_backend/.venv/
+sync_backend/.mypy_cache/
+sync_backend/.pytest_cache/
+sync_backend/.ruff_cache/

@@ -11,7 +11,7 @@ services:
     volumes:
       - odoo-db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      test: ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
       interval: 5s
       timeout: 5s
       retries: 12
@@ -70,7 +70,9 @@ services:
           "CMD",
           "python3",
           "-c",
-          "import os, urllib.request; db = os.environ.get('ODOO_DB_NAME', 'odoo'); urllib.request.urlopen('http://127.0.0.1:8069/web/login?db=' + db, timeout=5).read(1)",
+          "import os, urllib.request; db = os.environ.get('ODOO_DB_NAME', 'odoo');
+          urllib.request.urlopen('http://127.0.0.1:8069/web/login?db=' + db,
+          timeout=5).read(1)",
         ]
       interval: 10s
       timeout: 6s
@@ -113,10 +115,59 @@ services:
     volumes:
       - sync-db-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      test: ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
       interval: 5s
       timeout: 5s
       retries: 12
+    networks:
+      - odoonix-sync
+
+  sync-migrate:
+    build:
+      context: ./sync_backend
+      target: runtime
+    restart: "no"
+    depends_on:
+      sync-db:
+        condition: service_healthy
+    environment:
+      SYNC_DB_HOST: sync-db
+      SYNC_DB_PORT: 5432
+      SYNC_DB_NAME: ${SYNC_DB_NAME:-odoonix_sync}
+      SYNC_DB_USER: ${SYNC_DB_USER:-sync}
+      SYNC_DB_PASSWORD: ${SYNC_DB_PASSWORD:-sync}
+      SYNC_DB_ECHO: ${SYNC_DB_ECHO:-false}
+      SYNC_DB_POOL_SIZE: ${SYNC_DB_POOL_SIZE:-5}
+      SYNC_DB_MAX_OVERFLOW: ${SYNC_DB_MAX_OVERFLOW:-10}
+      SYNC_DB_POOL_TIMEOUT_SECONDS: ${SYNC_DB_POOL_TIMEOUT_SECONDS:-30}
+      SYNC_DB_POOL_RECYCLE_SECONDS: ${SYNC_DB_POOL_RECYCLE_SECONDS:-1800}
+    working_dir: /app
+    command: ["alembic", "upgrade", "head"]
+    networks:
+      - odoonix-sync
+
+  sync-backend-test:
+    profiles: ["test"]
+    build:
+      context: ./sync_backend
+      target: test
+    depends_on:
+      sync-db:
+        condition: service_healthy
+    environment:
+      SYNC_DB_HOST: sync-db
+      SYNC_DB_PORT: 5432
+      SYNC_DB_NAME: odoo_sync_test
+      SYNC_PRODUCTION_DB_NAME: ${SYNC_DB_NAME:-odoonix_sync}
+      SYNC_DB_USER: ${SYNC_DB_USER:-sync}
+      SYNC_DB_PASSWORD: ${SYNC_DB_PASSWORD:-sync}
+      SYNC_DB_ECHO: ${SYNC_DB_ECHO:-false}
+      SYNC_DB_POOL_SIZE: ${SYNC_DB_POOL_SIZE:-5}
+      SYNC_DB_MAX_OVERFLOW: ${SYNC_DB_MAX_OVERFLOW:-10}
+      SYNC_DB_POOL_TIMEOUT_SECONDS: ${SYNC_DB_POOL_TIMEOUT_SECONDS:-30}
+      SYNC_DB_POOL_RECYCLE_SECONDS: ${SYNC_DB_POOL_RECYCLE_SECONDS:-1800}
+    working_dir: /app
+    command: ["pytest", "-m", "unit or integration", "-v"]
     networks:
       - odoonix-sync
 

@@ -50,6 +50,8 @@ test-data seeding for the synchronization assessment.
 docker compose up --build
 ```
 
+This also runs `sync-migrate` to apply Sync database migrations.
+
 ### Detached Startup
 
 ```bash
@@ -150,6 +152,18 @@ after the dataset is seeded and verified through Odoo XML-RPC.
 
 ```bash
 docker compose run --rm odoo-seed
+```
+
+### Sync Database Migrations
+
+```bash
+docker compose run --rm sync-migrate
+```
+
+### Backend Tests
+
+```bash
+docker compose --profile test run --rm sync-backend-test
 ```
 
 ### Dataset Verification
