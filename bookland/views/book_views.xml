@@ -7,20 +7,28 @@
         <field name="arch" type="xml">
             <form string="Book">
             <sheet name="book_form">
-                <field name="image_1920" widget="image" class="oe_avatar" options="{'preview_image': 'image_128'}"/>
+                <field
+                        name="image_1920"
+                        widget="image"
+                        class="oe_avatar"
+                        options="{'preview_image': 'image_128'}"
+                    />
 
-                <button type="object" name="action_create_random_book">Create Random Book</button>
+                <button
+                        type="object"
+                        name="action_create_random_book"
+                    >Create Random Book</button>
                 <button type="object" name="action_test_erro">Error</button>
                 <group>
                     <group name="general">
                         <field name="name" />
-                        <field name="display_name"></field>
-                        <field name="tag_ids"></field>
+                        <field name="display_name" />
+                        <field name="tag_ids" />
                     </group>
                     <group name="publication">
                         <field name="publish_date" />
-                        <field name="price"></field>
-                        <field name="age_in_days"></field>
+                        <field name="price" />
+                        <field name="age_in_days" />
                     </group>
                 </group>
                 <notebook>
@@ -51,13 +59,25 @@
         <field name="model">bookland.book</field>
         <field name="arch" type="xml">
             <search string="Search Books">
-                <field name="name" string="Book Name"/>
-                <field name="description" string="Description"/>
+                <field name="name" string="Book Name" />
+                <field name="description" string="Description" />
 
-                <filter name="price" string="Expensive" domain="[('price','>=', 100)]"/>
-                <filter string="Publish Date" name="filter_publish_date" date="publish_date"/>
+                <filter
+                    name="price"
+                    string="Expensive"
+                    domain="[('price','>=', 100)]"
+                />
+                <filter
+                    string="Publish Date"
+                    name="filter_publish_date"
+                    date="publish_date"
+                />
                 <group expand="0" string="Group By">
-                    <filter name="group_price" string="Price" context="{'group_by': 'price'}"/>
+                    <filter
+                        name="group_price"
+                        string="Price"
+                        context="{'group_by': 'price'}"
+                    />
                 </group>
             </search>
         </field>
@@ -68,7 +88,7 @@
         <field name="name">Book List</field>
         <field name="res_model">bookland.book</field>
         <field name="view_mode">tree,form</field>
-        <field name="search_view_id" ref="bookland.book_search_view"/>
+        <field name="search_view_id" ref="bookland.book_search_view" />
     </record>
 
 

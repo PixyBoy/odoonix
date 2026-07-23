@@ -124,7 +124,9 @@ class ExternalIdentifierTests(unittest.TestCase):
     def test_register_new_external_identifier(self):
         self.object.responses[("ir.model.data", "search_read")] = []
         self.object.responses[("ir.model.data", "create")] = 55
-        self.assertEqual(self.registry.register("seed.contact_001", "res.partner", 10), 55)
+        self.assertEqual(
+            self.registry.register("seed.contact_001", "res.partner", 10), 55
+        )
 
     def test_reject_wrong_model(self):
         self.object.responses[("ir.model.data", "search_read")] = [
@@ -168,7 +170,9 @@ class CreateOrUpdateTests(unittest.TestCase):
             "seed.contact_001", "res.partner", {"name": "New"}, ["name"]
         )
         self.assertEqual((record_id, status), (10, "updated"))
-        self.client.execute_kw.assert_called_with("res.partner", "write", [[10], {"name": "New"}])
+        self.client.execute_kw.assert_called_with(
+            "res.partner", "write", [[10], {"name": "New"}]
+        )
 
     def test_leave_matching_record_unchanged(self):
         self.registry.resolve.return_value = 10
@@ -184,14 +188,18 @@ class CreateOrUpdateTests(unittest.TestCase):
         self.client.execute_kw.return_value = 10
         self.registry.register.side_effect = SeedVerificationError("bad")
         with self.assertRaises(SeedVerificationError):
-            self.seeder.create_or_update("seed.contact_001", "res.partner", {"name": "A"}, ["name"])
+            self.seeder.create_or_update(
+                "seed.contact_001", "res.partner", {"name": "A"}, ["name"]
+            )
         self.client.execute_kw.assert_any_call("res.partner", "unlink", [[10]])
 
     def test_do_not_delete_pre_existing_record_on_failure(self):
         self.registry.resolve.return_value = 10
         self.seeder.read_one = mock.Mock(side_effect=SeedVerificationError("bad"))
         with self.assertRaises(SeedVerificationError):
-            self.seeder.create_or_update("seed.contact_001", "res.partner", {"name": "A"}, ["name"])
+            self.seeder.create_or_update(
+                "seed.contact_001", "res.partner", {"name": "A"}, ["name"]
+            )
         self.client.execute_kw.assert_not_called()
 
 
@@ -231,7 +239,10 @@ class WorkflowTests(unittest.TestCase):
 class RetryTests(unittest.TestCase):
     def test_retry_transient_connection_failure(self):
         settings = SeedSettings.from_env(
-            {"ODOO_ADMIN_PASSWORD": "secret", "ODOO_SEED_RETRY_BASE_DELAY_SECONDS": "0.01"}
+            {
+                "ODOO_ADMIN_PASSWORD": "secret",
+                "ODOO_SEED_RETRY_BASE_DELAY_SECONDS": "0.01",
+            }
         )
         client = OdooXmlRpcClient(settings, FakeCommon(2), FakeObject())
         calls = {"count": 0}
@@ -256,7 +267,9 @@ class RetryTests(unittest.TestCase):
         )
         client = OdooXmlRpcClient(settings, FakeCommon(2), FakeObject())
         with mock.patch("time.sleep"), self.assertRaises(TransientRpcError):
-            client._with_retries(lambda: (_ for _ in ()).throw(socket.timeout("timeout")))
+            client._with_retries(
+                lambda: (_ for _ in ()).throw(socket.timeout("timeout"))
+            )
 
     def test_do_not_retry_authentication_failure(self):
         settings = SeedSettings.from_env({"ODOO_ADMIN_PASSWORD": "secret"})

@@ -1,18 +1,17 @@
-import random
-
-from attr import field
 import logging
-
-from odoo.exceptions import UserError, ValidationError
-from odoo import fields, models, api, Command
+import random
 from datetime import date
 
+from odoo import Command, api, fields, models
+from odoo.exceptions import UserError
+
 _logger = logging.getLogger(__name__)
+
 
 class BooklandBook(models.Model):
     # Model Attributes
     _name = "bookland.book"
-    _inherit = ['image.mixin']
+    _inherit = ["image.mixin"]
     _description = "Book"
 
     # Fields
@@ -69,42 +68,37 @@ class BooklandBook(models.Model):
 
     @api.model
     def action_create_random_book(self, *args, **kwargs):
-        self.env["bookland.book"].create({
-            "name": "Name" + str(random.randint(0, 1500)),
-            "description": "",
-            "tag_ids": [Command.create({
-                "name": "tag1"
-            })]
-        })
+        self.env["bookland.book"].create(
+            {
+                "name": "Name" + str(random.randint(0, 1500)),
+                "description": "",
+                "tag_ids": [Command.create({"name": "tag1"})],
+            }
+        )
 
     @api.model
     def action_test_erro(self, *args, **kwargs):
         # self.ensore_once()
         raise UserError("There is something bad")
 
-    @api.onchange('name')
+    @api.onchange("name")
     def _onchange_name(self):
         for record in self:
-            record.update({
-                "display_name": f"Book {record.name}"
-            })
+            record.update({"display_name": f"Book {record.name}"})
         # self.unlink()
-
 
     # def _get_bookss_name(self, parents):
     #     names = parents.mapped('name')
     #     return names
-    
 
-    def create(self,vals_list):
+    def create(self, vals_list):
         res = super().create(vals_list)
 
         grouped_result = self.read_group(
-            [], #domain
-            ['name', 'price:sum'], #fields
-            ['name'] #group_by
-            )
-
+            [],  # domain
+            ["name", "price:sum"],  # fields
+            ["name"],  # group_by
+        )
 
         # Search
         # all_record = self.env['bookland.book'].search([],order='publish_date asc')
@@ -116,8 +110,8 @@ class BooklandBook(models.Model):
         for val in vals_list:
             _logger.info(val)
         return res
-    
-    def write(self,vals_list):
+
+    def write(self, vals_list):
         res = super().write(vals_list)
         for val in vals_list:
             _logger.info(val)

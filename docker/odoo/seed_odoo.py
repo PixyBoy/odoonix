@@ -14,7 +14,6 @@ import xmlrpc.client
 from dataclasses import dataclass, field
 from typing import Any
 
-
 DEFAULT_NAMESPACE = "odoonix_sync_seed"
 DEFAULT_ATTEMPTS = 5
 DEFAULT_BASE_DELAY = 1.0
@@ -53,7 +52,7 @@ class SeedSettings:
     retry_base_delay_seconds: float = DEFAULT_BASE_DELAY
 
     @classmethod
-    def from_env(cls, env: dict[str, str] | None = None) -> "SeedSettings":
+    def from_env(cls, env: dict[str, str] | None = None) -> SeedSettings:
         source = os.environ if env is None else env
         settings = cls(
             odoo_url=source.get("ODOO_URL", "http://localhost:8069").rstrip("/"),
@@ -195,7 +194,9 @@ class OdooXmlRpcClient:
         kwargs: dict[str, Any] | None = None,
     ) -> Any:
         if self.uid is None:
-            raise AuthenticationRejectedError("Odoo XML-RPC client is not authenticated")
+            raise AuthenticationRejectedError(
+                "Odoo XML-RPC client is not authenticated"
+            )
         args = [] if args is None else args
         kwargs = {} if kwargs is None else kwargs
 
@@ -237,7 +238,9 @@ class OdooXmlRpcClient:
                     self.settings.retry_base_delay_seconds * (2 ** (attempt - 1)),
                 )
                 time.sleep(delay)
-        raise TransientRpcError("Odoo XML-RPC transport failed after retries") from last_error
+        raise TransientRpcError(
+            "Odoo XML-RPC transport failed after retries"
+        ) from last_error
 
     @staticmethod
     def _is_transient(exc: Exception) -> bool:
@@ -308,7 +311,9 @@ class ExternalIdRegistry:
             [[["id", "=", res_id]]],
         )
         if count != 1:
-            raise SeedVerificationError(f"External identifier {xmlid} points to a missing record")
+            raise SeedVerificationError(
+                f"External identifier {xmlid} points to a missing record"
+            )
         return res_id
 
     def register(self, xmlid: str, model: str, res_id: int) -> int:
@@ -570,7 +575,13 @@ class OdooSeeder:
         self, order_ids: dict[str, int], product_ids: dict[str, int]
     ) -> dict[str, int]:
         ids: dict[str, int] = {}
-        for external_name, order_external, product_external, quantity, price in SALE_ORDER_LINES:
+        for (
+            external_name,
+            order_external,
+            product_external,
+            quantity,
+            price,
+        ) in SALE_ORDER_LINES:
             try:
                 order_id = order_ids[order_external]
                 product_id = product_ids[product_external]
@@ -614,8 +625,12 @@ class OdooSeeder:
         for external_name, order_id in order_ids.items():
             status = self._pending_order_status.get(external_name, "unchanged")
             try:
-                workflow_status = self.apply_order_state(order_id, expected[external_name])
-                date_status = self.ensure_order_date(order_id, expected_dates[external_name])
+                workflow_status = self.apply_order_state(
+                    order_id, expected[external_name]
+                )
+                date_status = self.ensure_order_date(
+                    order_id, expected_dates[external_name]
+                )
                 self.summary.record(
                     "sale_orders",
                     self.summary.merge_status(
@@ -632,7 +647,9 @@ class OdooSeeder:
         if current == target_state:
             return "unchanged"
         if target_state == "draft":
-            raise BusinessRuleError(f"Sale order {order_id} is {current}, expected draft")
+            raise BusinessRuleError(
+                f"Sale order {order_id} is {current}, expected draft"
+            )
         if target_state == "sale":
             if current in {"draft", "sent"}:
                 self.client.execute_kw("sale.order", "action_confirm", [[order_id]])
@@ -653,7 +670,9 @@ class OdooSeeder:
         order = self.read_one("sale.order", order_id, ["date_order"])
         if self.values_equal(order["date_order"], expected_date):
             return "unchanged"
-        self.client.execute_kw("sale.order", "write", [[order_id], {"date_order": expected_date}])
+        self.client.execute_kw(
+            "sale.order", "write", [[order_id], {"date_order": expected_date}]
+        )
         return "updated"
 
     def create_or_update(
@@ -708,7 +727,9 @@ class OdooSeeder:
             rows = self.registry.all_for_model(model)
             names = [row["name"] for row in rows]
             if len(names) != len(set(names)):
-                raise SeedVerificationError(f"Duplicate external IDs detected for {model}")
+                raise SeedVerificationError(
+                    f"Duplicate external IDs detected for {model}"
+                )
             if len(rows) != count:
                 raise SeedVerificationError(
                     f"Expected {count} seed external IDs for {model}, found {len(rows)}"
@@ -720,7 +741,9 @@ class OdooSeeder:
             xmlid = self.xmlid(contact["external_name"])
             record_id = self.registry.resolve(xmlid, "res.partner", required=True)
             assert record_id is not None
-            current = self.read_one("res.partner", record_id, list(contact["values"].keys()))
+            current = self.read_one(
+                "res.partner", record_id, list(contact["values"].keys())
+            )
             self.assert_values("Contact", xmlid, current, contact["values"])
             ids[contact["external_name"]] = record_id
         return ids
@@ -770,13 +793,25 @@ class OdooSeeder:
         order_ids: dict[str, int],
         product_ids: dict[str, int],
     ) -> None:
-        untaxed_by_order: dict[int, float] = {order_id: 0.0 for order_id in order_ids.values()}
-        total_by_order: dict[int, float] = {order_id: 0.0 for order_id in order_ids.values()}
-        for external_name, order_external, product_external, quantity, price in SALE_ORDER_LINES:
+        untaxed_by_order: dict[int, float] = {
+            order_id: 0.0 for order_id in order_ids.values()
+        }
+        total_by_order: dict[int, float] = {
+            order_id: 0.0 for order_id in order_ids.values()
+        }
+        for (
+            external_name,
+            order_external,
+            product_external,
+            quantity,
+            price,
+        ) in SALE_ORDER_LINES:
             xmlid = self.xmlid(external_name)
             record_id = self.registry.resolve(xmlid, "sale.order.line", required=True)
             assert record_id is not None
-            product = self.read_one("product.product", product_ids[product_external], ["uom_id"])
+            product = self.read_one(
+                "product.product", product_ids[product_external], ["uom_id"]
+            )
             desired = {
                 "order_id": order_ids[order_external],
                 "product_id": product_ids[product_external],
@@ -803,7 +838,9 @@ class OdooSeeder:
                 raise SeedVerificationError(f"{xmlid} subtotal mismatch")
             if float(current["price_total"]) < float(current["price_subtotal"]):
                 raise SeedVerificationError(f"{xmlid} total is lower than subtotal")
-            untaxed_by_order[order_ids[order_external]] += float(current["price_subtotal"])
+            untaxed_by_order[order_ids[order_external]] += float(
+                current["price_subtotal"]
+            )
             total_by_order[order_ids[order_external]] += float(current["price_total"])
         for order_id, expected_untaxed in untaxed_by_order.items():
             order = self.read_one(
@@ -812,7 +849,9 @@ class OdooSeeder:
                 ["amount_untaxed", "amount_tax", "amount_total"],
             )
             if not self.values_equal(order["amount_untaxed"], expected_untaxed):
-                raise SeedVerificationError(f"Sale order {order_id} untaxed total mismatch")
+                raise SeedVerificationError(
+                    f"Sale order {order_id} untaxed total mismatch"
+                )
             if not self.values_equal(order["amount_total"], total_by_order[order_id]):
                 raise SeedVerificationError(f"Sale order {order_id} total mismatch")
             expected_tax = total_by_order[order_id] - expected_untaxed
@@ -828,7 +867,9 @@ class OdooSeeder:
     ) -> None:
         for field_name, desired_value in desired.items():
             if not self.values_equal(current.get(field_name), desired_value):
-                raise SeedVerificationError(f"{label} {xmlid} field {field_name} mismatch")
+                raise SeedVerificationError(
+                    f"{label} {xmlid} field {field_name} mismatch"
+                )
 
     def read_one(self, model: str, record_id: int, fields: list[str]) -> dict[str, Any]:
         rows = self.client.execute_kw(model, "read", [[record_id]], {"fields": fields})
@@ -844,7 +885,11 @@ class OdooSeeder:
 
     @classmethod
     def values_equal(cls, current: Any, desired: Any) -> bool:
-        if isinstance(current, (list, tuple)) and len(current) >= 1 and isinstance(desired, int):
+        if (
+            isinstance(current, (list, tuple))
+            and len(current) >= 1
+            and isinstance(desired, int)
+        ):
             return int(current[0]) == desired
         if isinstance(desired, float) or isinstance(current, float):
             try:
@@ -860,7 +905,9 @@ class OdooSeeder:
 def run(command: str) -> int:
     try:
         settings = SeedSettings.from_env()
-        print(f"Seeder configuration: {json.dumps(settings.sanitized(), sort_keys=True)}")
+        print(
+            f"Seeder configuration: {json.dumps(settings.sanitized(), sort_keys=True)}"
+        )
         client = OdooXmlRpcClient(settings)
         client.authenticate()
         registry = ExternalIdRegistry(client, settings.namespace)

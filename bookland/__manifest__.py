@@ -5,7 +5,7 @@
     "website": "https://github.com/odoonix/education",
     "author": "Odoonix",
     "license": "LGPL-3",
-    "depends":["website"],
+    "depends": ["website"],
     "data": [
         # Security
         "security/bookland_security.xml",

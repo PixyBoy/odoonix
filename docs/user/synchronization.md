@@ -59,11 +59,11 @@ docker compose exec sync-db psql -U sync -d odoonix_sync \
   -c "select id, sync_run_id, entity_type, odoo_id, operation, error_type from sync_logs order by id;"
 ```
 
-`completed_with_errors` means individual records failed but the sync completed
-all pages it could safely process. Check `sync_logs` for the affected records.
+`completed_with_errors` means individual records failed but the sync completed all pages
+it could safely process. Check `sync_logs` for the affected records.
 
 If incremental sync reports no baseline, run a successful full sync first. Only
 completed runs with zero failed records become incremental baselines.
 
-Safe reruns are expected. Existing rows are compared field by field; unchanged
-records are not updated and duplicate rows are prevented by Odoo ID constraints.
+Safe reruns are expected. Existing rows are compared field by field; unchanged records
+are not updated and duplicate rows are prevented by Odoo ID constraints.

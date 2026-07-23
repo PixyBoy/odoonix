@@ -1,8 +1,4 @@
-import random
-
-from odoo.exceptions import UserError, ValidationError
-from odoo import fields, models, api
-from datetime import date
+from odoo import fields, models
 
 
 class BooklandBookTag(models.Model):
